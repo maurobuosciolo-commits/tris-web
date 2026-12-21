@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRIS — Web Edition</title>
+  <style>
+    :root {
+      --bg: #120c29;
+      --panel: #1e163d;
+      --cell: #251c4a;
+      --cell-hover: #352869;
+      --win-bg: #1b3b48;
+      --border: #3b2d73;
+      --text: #f8fafc;
+      --muted: #a5b4fc;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #231750, var(--bg) 65%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 450px;
+      background: rgba(30, 22, 61, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0; text-align: center; letter-spacing: 2px; font-size: 28px; }
+    .sub { text-align: center; font-size: 12px; color: var(--accent); margin-top: 4px; font-weight: 600; }
+    .status { text-align: center; font-size: 14px; color: var(--muted); margin: 10px 0 14px; min-height: 20px; }
+
+    .ranked-box {
+      display: none;
+      background: #140e2d;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .ranked-box.active { display: block; }
+    .ranked-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .rank-name { color: var(--gold); }
+    .bar-track {
+      position: relative;
+      height: 18px;
+      background: #0b071c;
+      border: 1px solid #4c3a8f;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ok), var(--accent));
+      transition: width 0.25s ease;
+    }
+    .bar-label {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .lb { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .card { background: #150f30; border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
+    .card small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; }
+    .card strong { font-size: 20px; }
+
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    canvas.cell {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--cell);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    canvas.cell:hover { background: var(--cell-hover); transform: translateY(-1px); }
+    canvas.cell.win { background: var(--win-bg); border-color: var(--accent); }
+
+    .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    select, button {
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    select { background: #140e2d; color: var(--text); border: 1px solid var(--border); padding: 0 10px; }
+    button.primary { background: var(--accent); color: #000; grid-column: span 2; }
+    button.secondary { background: #94a3b8; color: #000; }
+    .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>TRIS</h1>
+    <div class="sub" id="idBadge">ID: ... • Locale</div>
+    <div class="status" id="status">Turno di X • vs CPU (Medio)</div>
+
+    <section class="ranked-box" id="rankedBox">
+      <div class="ranked-row">
+        <span class="rank-name" id="rankName">Grado: Bronzo I</span>
+        <span id="streakText">0% (0/10)</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="barFill"></div>
+        <div class="bar-label" id="barLabel">0%</div>
+      </div>
+      <div class="lb" id="leaderboard">Classifica: in attesa...</div>
+    </section>
+
+    <section class="scores">
+      <div class="card"><small id="xTitle">VITTORIE X</small><strong id="scoreX">0</strong></div>
+      <div class="card"><small>PAREGGI</small><strong id="scoreD">0</strong></div>
+      <div class="card"><small id="oTitle">VITTORIE O</small><strong id="scoreO">0</strong></div>
+    </section>
+
+    <section class="board" id="board"></section>
+
+    <section class="controls">
+      <select id="modeSelect">
+        <option value="cpu">vs CPU</option>
+        <option value="local">2 Giocatori</option>
+        <option value="online">Online (Casual)</option>
+        <option value="ranked">Competitiva</option>
+      </select>
+      <select id="diffSelect">
+        <option value="Facile">Facile</option>
+        <option value="Medio" selected>Medio</option>
+        <option value="Difficile">Difficile</option>
+        <option value="Estremo">Estremo (~5% win)</option>
+      </select>
+      <button class="secondary" id="symbolBtn">Simbolo: X</button>
+      <button class="secondary" id="resetScoresBtn">Azzera punteggio</button>
+      <button class="primary" id="restartBtn">Nuova partita</button>
+    </section>
+
+    <section class="colors">
+      <select id="xColor"></select>
+      <select id="oColor"></select>
+    </section>
+  </main>
+
+  <script>
+    const SERVER_URL = "wss://tris-matchmaking-server.onrender.com";
+    const WIN_LINES = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+    const PALETTES = {
+      "Azzurro": { shadow: "#0369a1", main: "#22d3ee" },
+      "Rosso Corallo": { shadow: "#9f1239", main: "#f43f5e" },
+      "Verde Fluorescente": { shadow: "#15803d", main: "#39ff14" },
+      "Oro": { shadow: "#a16207", main: "#facc15" },
+      "Viola": { shadow: "#6b21a8", main: "#c084fc" },
+      "Arancione": { shadow: "#c2410c", main: "#fb923c" },
+      "Blu Elettrico": { shadow: "#1d4ed8", main: "#3b82f6" },
+      "Rosa Neon": { shadow: "#be185d", main: "#f472b6" }
+    };
+    const RANKS = [
+      [0,"Bronzo I"],[1,"Bronzo II"],[2,"Argento I"],[3,"Argento II"],
+      [4,"Oro I"],[5,"Oro II"],[6,"Platino"],[7,"Diamante"],
+      [8,"Maestro"],[9,"Gran Maestro"],[10,"Leggenda (100%)"]
+    ];
+
+    const playerId = (() => {
+      const saved = localStorage.getItem("tris_unique_id");
+      if (saved && /^USR-[A-Z0-9]+$/.test(saved)) return saved;
+      const created = "USR-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+      localStorage.setItem("tris_unique_id", created);
+      return created;
+    })();
+
+    const state = {
+      board: Array(9).fill(" "),
+      turn: "X",
+      mode: "cpu",
+      human: "X",
+      cpu: "O",
+      onlineSymbol: null,
+      roomId: null,
+      opponentId: null,
+      gameOver: false,
+      winLine: null,
+      scores: { X: 0, O: 0, Draws: 0 },
+      streak: 0,
+      leaderboard: [],
+      ws: null
+    };
+
+    const boardEl = document.getElementById("board");
+    const cells = [];
+    for (let i = 0; i < 9; i++) {
+      const c = document.createElement("canvas");
+      c.width = 160; c.height = 160;
+      c.className = "cell";
+      c.addEventListener("click", () => handleClick(i));
+      boardEl.appendChild(c);
+      cells.push(c);
+    }
+
+    const xColorEl = document.getElementById("xColor");
+    const oColorEl = document.getElementById("oColor");
+    Object.keys(PALETTES).forEach(name => {
+      xColorEl.add(new Option("Colore X: " + name, name));
+      oColorEl.add(new Option("Colore O: " + name, name));
+    });
+    xColorEl.value = "Azzurro";
+    oColorEl.value = "Rosso Corallo";
+
+    function rankName(streak) {
+      let current = RANKS[0][1];
+      for (const [t, n] of RANKS) if (streak >= t) current = n;
+      return current;
+    }
+
+    function drawSymbol(canvas, sym, isWin) {
+      const ctx = canvas.getContext("2d");
+      const s = canvas.width;
+      ctx.clearRect(0, 0, s, s);
+      if (sym === " ") return;
+      const pal = PALETTES[sym === "X" ? xColorEl.value : oColorEl.value];
+      ctx.lineCap = "round";
+      if (isWin) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(s/2, s/2, s/2 - 14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (sym === "X") {
+        const p = 38;
+        const drawXStroke = (ox, oy, color, w) => {
+          ctx.strokeStyle = color; ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.moveTo(p+ox, p+oy); ctx.lineTo(s-p+ox, s-p+oy);
+          ctx.moveTo(s-p+ox, p+oy); ctx.lineTo(p+ox, s-p+oy);
+          ctx.stroke();
+        };
+        drawXStroke(7, 7, pal.shadow, 26);
+        drawXStroke(0, 0, pal.main, 26);
+        drawXStroke(2, 2, "#0b071c", 9);
+      } else {
+        const r = s/2 - 36;
+        const drawOStroke = (ox, oy, color, w) => {
+          ctx.strokeStyle = color; ctx.lineWidth = w;
+          ctx.beginPath(); ctx.arc(s/2+ox, s/2+oy, r, 0, Math.PI*2); ctx.stroke();
+        };
+        drawOStroke(7, 7, pal.shadow, 26);
+        drawOStroke(0, 0, pal.main, 26);
+        drawOStroke(2, 2, "#0b071c", 9);
+      }
+    }
+
+    function render() {
+      const winSet = new Set(state.winLine || []);
+      state.board.forEach((v, i) => {
+        cells[i].classList.toggle("win", winSet.has(i));
+        drawSymbol(cells[i], v, winSet.has(i));
+      });
+      document.getElementById("scoreX").textContent = state.scores.X;
+      document.getElementById("scoreD").textContent = state.scores.Draws;
+      document.getElementById("scoreO").textContent = state.scores.O;
+      document.getElementById("xTitle").style.color = PALETTES[xColorEl.value].main;
+      document.getElementById("oTitle").style.color = PALETTES[oColorEl.value].main;
+
+      const pct = Math.round((Math.min(state.streak, 10) / 10) * 100);
+      document.getElementById("rankedBox").classList.toggle("active", state.mode === "ranked");
+      document.getElementById("rankName").textContent = `Grado: ${rankName(state.streak)}`;
+      document.getElementById("streakText").textContent = `${pct}% (${state.streak}/10)`;
+      document.getElementById("barFill").style.width = `${pct}%`;
+      document.getElementById("barLabel").textContent = `${pct}%`;
+
+      const lb = state.leaderboard.slice(0, 3).map((e, idx) =>
+        `#${idx+1} ${e.id === playerId ? "Tu" : e.id} (${e.streak*10}%)`
+      );
+      document.getElementById("leaderboard").textContent = "Classifica: " + (lb.join(" • ") || "in attesa...");
+      document.getElementById("idBadge").textContent = state.opponentId
+        ? `ID: ${playerId} vs ${state.opponentId}`
+        : `ID: ${playerId} • ${state.mode.toUpperCase()}`;
+    }
+
+    function checkWin(board, sym) {
+      return WIN_LINES.find(([a,b,c]) => board[a] === sym && board[b] === sym && board[c] === sym) || null;
+    }
+
+    function findImmediate(board, sym) {
+      for (const [a,b,c] of WIN_LINES) {
+        const line = [board[a], board[b], board[c]];
+        if (line.filter(x => x === sym).length === 2 && line.includes(" ")) {
+          return [a,b,c][line.indexOf(" ")];
+        }
+      }
+      return null;
+    }
+
+    function minimax(board, depth, isMax, alpha, beta) {
+      if (checkWin(board, state.cpu)) return 10 - depth;
+      if (checkWin(board, state.human)) return -10 + depth;
+      if (!board.includes(" ")) return 0;
+
+      if (isMax) {
+        let best = -Infinity;
+        for (let i = 0; i < 9; i++) if (board[i] === " ") {
+          board[i] = state.cpu;
+          best = Math.max(best, minimax(board, depth + 1, false, alpha, beta));
+          board[i] = " ";
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (let i = 0; i < 9; i++) if (board[i] === " ") {
+          board[i] = state.human;
+          best = Math.min(best, minimax(board, depth + 1, true, alpha, beta));
+          board[i] = " ";
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function getCpuMove() {
+      const avail = state.board.map((v, i) => v === " " ? i : -1).filter(i => i >= 0);
+      if (!avail.length) return null;
+      const diff = document.getElementById("diffSelect").value;
+      if (diff === "Facile") return avail[Math.floor(Math.random() * avail.length)];
+      if (diff === "Medio") {
+        return findImmediate(state.board, state.cpu) ?? findImmediate(state.board, state.human) ?? avail[Math.floor(Math.random() * avail.length)];
+      }
+      const order = [4,0,2,6,8,1,3,5,7];
+      const scored = [];
+      for (const i of order) if (state.board[i] === " ") {
+        state.board[i] = state.cpu;
+        const score = minimax(state.board, 0, false, -Infinity, Infinity);
+        state.board[i] = " ";
+        scored.push({ i, score });
+      }
+      scored.sort((a,b) => b.score - a.score);
+      if (diff === "Estremo") {
+        const winNow = findImmediate(state.board, state.cpu);
+        if (winNow !== null) return winNow;
+        const blockNow = findImmediate(state.board, state.human);
+        if (blockNow !== null) return blockNow;
+        const sub = scored.filter(x => x.score < scored[0].score);
+        if (sub.length && Math.random() < 0.08) return sub[Math.floor(Math.random() * sub.length)].i;
+      }
+      const bestMoves = scored.filter(x => x.score === scored[0].score);
+      return bestMoves[Math.floor(Math.random() * bestMoves.length)].i;
+    }
+
+    function applyMove(idx, sym, remote = false) {
+      if (state.gameOver || state.board[idx] !== " ") return;
+      state.board[idx] = sym;
+      if (!remote && (state.mode === "online" || state.mode === "ranked") && state.ws?.readyState === 1) {
+        state.ws.send(JSON.stringify({ type: "move", index: idx }));
+      }
+      const win = checkWin(state.board, sym);
+      if (win) {
+        state.gameOver = true;
+        state.winLine = win;
+        state.scores[sym]++;
+        if (state.mode === "ranked") {
+          state.streak = sym === state.onlineSymbol ? Math.min(10, state.streak + 1) : 0;
+        }
+        document.getElementById("status").textContent = `Vince ${sym}!`;
+        render();
+        return;
+      }
+      if (!state.board.includes(" ")) {
+        state.gameOver = true;
+        state.scores.Draws++;
+        document.getElementById("status").textContent = "Pareggio!";
+        render();
+        return;
+      }
+      state.turn = sym === "X" ? "O" : "X";
+      document.getElementById("status").textContent = `Turno di ${state.turn}`;
+      render();
+    }
+
+    function handleClick(idx) {
+      if (state.gameOver || state.board[idx] !== " ") return;
+      if (state.mode === "local") return applyMove(idx, state.turn);
+      if (state.mode === "cpu") {
+        if (state.turn !== state.human) return;
+        applyMove(idx, state.human);
+        if (!state.gameOver && state.turn === state.cpu) {
+          setTimeout(() => applyMove(getCpuMove(), state.cpu), 260);
+        }
+        return;
+      }
+      if (!state.roomId || state.turn !== state.onlineSymbol) return;
+      applyMove(idx, state.onlineSymbol);
+    }
+
+    function connectWs() {
+      if (state.ws) { state.ws.close(); state.ws = null; }
+      state.roomId = null; state.opponentId = null; state.onlineSymbol = null;
+      const ws = new WebSocket(SERVER_URL);
+      state.ws = ws;
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          type: "find_match",
+          queue_mode: state.mode,
+          unique_id: playerId,
+          streak: state.mode === "ranked" ? state.streak : 0,
+          rank: state.mode === "ranked" ? rankName(state.streak) : null
+        }));
+      };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "queued") document.getElementById("status").textContent = "Ricerca avversario...";
+        if (msg.type === "match_found" && String(msg.opponent_id || "").startsWith("USR-")) {
+          resetBoardOnly();
+          state.roomId = msg.room_id;
+          state.opponentId = msg.opponent_id;
+          state.onlineSymbol = msg.symbol;
+          document.getElementById("status").textContent = `Match trovato! Sei ${msg.symbol} • Turno di X`;
+          render();
+        }
+        if (msg.type === "opponent_move") applyMove(msg.index, state.onlineSymbol === "X" ? "O" : "X", true);
+        if (msg.type === "rematch_start") { resetBoardOnly(); document.getElementById("status").textContent = "Rivincita! Turno di X"; render(); }
+        if (msg.type === "leaderboard_update") { state.leaderboard = msg.leaderboard || []; render(); }
+        if (msg.type === "opponent_left") { state.gameOver = true; document.getElementById("status").textContent = "Avversario disconnesso"; render(); }
+      };
+    }
+
+    function resetBoardOnly() {
+      state.board = Array(9).fill(" ");
+      state.turn = "X";
+      state.gameOver = false;
+      state.winLine = null;
+    }
+
+    function restart() {
+      if ((state.mode === "online" || state.mode === "ranked") && state.roomId && state.ws?.readyState === 1) {
+        state.ws.send(JSON.stringify({ type: "rematch" }));
+        return;
+      }
+      resetBoardOnly();
+      if (state.mode === "online" || state.mode === "ranked") connectWs();
+      document.getElementById("status").textContent = `Turno di ${state.turn}`;
+      render();
+      if (state.mode === "cpu" && state.turn === state.cpu) {
+        setTimeout(() => applyMove(getCpuMove(), state.cpu), 260);
+      }
+    }
+
+    document.getElementById("modeSelect").addEventListener("change", (e) => {
+      state.mode = e.target.value;
+      if (state.mode === "online" || state.mode === "ranked") connectWs();
+      else if (state.ws) { state.ws.close(); state.ws = null; }
+      restart();
+    });
+    document.getElementById("symbolBtn").addEventListener("click", () => {
+      state.human = state.human === "X" ? "O" : "X";
+      state.cpu = state.human === "X" ? "O" : "X";
+      document.getElementById("symbolBtn").textContent = `Simbolo: ${state.human}`;
+      restart();
+    });
+    document.getElementById("resetScoresBtn").addEventListener("click", () => {
+      state.scores = { X: 0, O: 0, Draws: 0 };
+      render();
+    });
+    document.getElementById("restartBtn").addEventListener("click", restart);
+    [xColorEl, oColorEl, document.getElementById("diffSelect")].forEach(el => el.addEventListener("change", render));
+
+    render();
+  </script>
+</body>
+</html>
