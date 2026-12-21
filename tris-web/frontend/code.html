@@ -420,7 +420,7 @@
     function connectWs() {
       if (state.ws) { state.ws.close(); state.ws = null; }
       state.roomId = null; state.opponentId = null; state.onlineSymbol = null;
-      const ws = new WebSocket(SERVER_URL);
+      const ws = new WebSocket(SERVER_URL = wss://tris-web.onrender.com");
       state.ws = ws;
       ws.onopen = () => {
         ws.send(JSON.stringify({
