@@ -1,62 +1,701 @@
-const WS_URL = "wss://tris-web.onrender.com";
-let ws = null;
-let onlineState = {
-  roomId: null,
-  symbol: null,
-  turn: "X",
-  board: Array(9).fill(""),
-  mode: "casual",
-  playerId: localStorage.getItem("tris_pid") || ""
-};
-
-function connectOnline(mode) {
-  onlineState.mode = mode;
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "find_match", mode }));
-    return;
-  }
-  ws = new WebSocket(WS_URL);
-  ws.onopen = () => {
-    ws.send(JSON.stringify({ type: "hello", player_id: onlineState.playerId }));
-    ws.send(JSON.stringify({ type: "find_match", mode }));
-  };
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.type === "welcome") {
-      onlineState.playerId = msg.player_id;
-      localStorage.setItem("tris_pid", msg.player_id);
-    } else if (msg.type === "waiting") {
-      setStatus("In attesa di un avversario...");
-    } else if (msg.type === "match_found") {
-      onlineState.roomId = msg.room_id;
-      onlineState.symbol = msg.symbol;
-      onlineState.turn = msg.turn;
-      onlineState.board = msg.board.slice();
-      renderBoard(onlineState.board);
-      setStatus(`Partita trovata! Sei ${msg.symbol} — Turno: ${msg.turn}`);
-    } else if (msg.type === "move") {
-      onlineState.board = msg.board.slice();
-      onlineState.turn = msg.turn;
-      renderBoard(onlineState.board);
-      setStatus(`Turno: ${msg.turn}`);
-    } else if (msg.type === "game_over") {
-      onlineState.board = msg.board.slice();
-      renderBoard(onlineState.board);
-      setStatus(msg.winner === "draw" ? "Pareggio!" : `Ha vinto ${msg.winner}!`);
-    } else if (msg.type === "opponent_left") {
-      onlineState.roomId = null;
-      setStatus("L'avversario ha lasciato la partita.");
-    } else if (msg.type === "leaderboard") {
-      renderLeaderboard(msg.entries || []);
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRIS — Web Edition</title>
+  <style>
+    :root {
+      --bg: #0b0d17;
+      --panel: #14192d;
+      --panel-2: #1c2340;
+      --text: #f3f6ff;
+      --muted: #9aa6c8;
+      --accent: #4f7cff;
+      --danger: #ff5c77;
+      --ok: #39ff88;
+      --x-color: #39ff88;
+      --o-color: #ff6b6b;
     }
-  };
-  ws.onclose = () => setStatus("Connessione chiusa. Riprova tra poco.");
-  ws.onerror = () => setStatus("Errore di connessione al server Render (riprova tra poco).");
-}
 
-function sendOnlineMove(index) {
-  if (!ws || ws.readyState !== WebSocket.OPEN || !onlineState.roomId) return;
-  if (onlineState.turn !== onlineState.symbol) return;
-  if (onlineState.board[index] !== "") return;
-  ws.send(JSON.stringify({ type: "move", room_id: onlineState.roomId, index }));
-}
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #171f3b 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px 40px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      background: linear-gradient(180deg, var(--panel) 0%, #0f1324 100%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    h1 {
+      margin: 0;
+      text-align: center;
+      letter-spacing: 3px;
+      font-size: 30px;
+    }
+
+    .sub {
+      text-align: center;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .status {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 22px;
+      color: #c8d6ff;
+    }
+
+    .status.error { color: var(--danger); }
+    .status.ok { color: var(--ok); }
+
+    .rank-box {
+      margin-top: 14px;
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: none;
+    }
+
+    .rank-box.show { display: block; }
+
+    .rank-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffd166;
+    }
+
+    .bar {
+      margin-top: 8px;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ffb703, #39ff88);
+      transition: width 0.25s ease;
+    }
+
+    .leaderboard {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      max-height: 92px;
+      overflow-y: auto;
+    }
+
+    .scores {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .score-card {
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .score-label {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.6px;
+    }
+
+    .score-val {
+      margin-top: 4px;
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .board-wrap {
+      margin-top: 16px;
+      background: #1a2142;
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: inset 0 8px 22px rgba(0, 0, 0, 0.55), 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .cell-canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: block;
+      border-radius: 14px;
+      background: #121730;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .controls {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    select, button {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 11px 12px;
+      cursor: pointer;
+    }
+
+    button:hover { filter: brightness(1.08); }
+    button.primary { background: var(--accent); border-color: transparent; }
+
+    .colors {
+      margin-top: 12px;
+      background: var(--panel-2);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .colors-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .swatch.active {
+      border-color: #ffffff;
+      transform: scale(1.12);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>TRIS</h1>
+    <div class="sub" id="playerMeta">ID: ... • OFFLINE</div>
+    <div class="status" id="statusText">Pronto.</div>
+
+    <section class="rank-box" id="rankBox">
+      <div class="rank-top">
+        <span id="rankLabel">Grado: Bronzo I</span>
+        <span id="rankProgressText">0% (0/10)</span>
+      </div>
+      <div class="bar"><div id="rankBar"></div></div>
+      <div class="leaderboard" id="leaderboardText">Classifica: in attesa...</div>
+    </section>
+
+    <section class="scores">
+      <div class="score-card">
+        <div class="score-label">VITTORIE X</div>
+        <div class="score-val" id="scoreX">0</div>
+      </div>
+      <div class="score-card">
+        <div class="score-label">PAREGGI</div>
+        <div class="score-val" id="scoreD">0</div>
+      </div>
+      <div class="score-card">
+        <div class="score-label">VITTORIE O</div>
+        <div class="score-val" id="scoreO">0</div>
+      </div>
+    </section>
+
+    <section class="board-wrap">
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="controls">
+      <select id="modeSelect">
+        <option value="cpu">vs CPU</option>
+        <option value="local">2 Giocatori</option>
+        <option value="casual">Online (Casual)</option>
+        <option value="ranked">Competitiva</option>
+      </select>
+      <select id="diffSelect">
+        <option value="easy">Facile</option>
+        <option value="medium" selected>Medio</option>
+        <option value="hard">Difficile</option>
+        <option value="extreme">Estremo</option>
+      </select>
+      <button id="symbolBtn">Simbolo: X</button>
+      <button id="resetScoreBtn">Azzera punteggio</button>
+      <button class="primary" id="newGameBtn" style="grid-column: span 2;">Nuova partita</button>
+    </section>
+
+    <section class="colors">
+      <div class="colors-row">
+        <span style="font-size:13px; color:var(--muted);">Colori (target: <strong id="colorTarget">X</strong>)</span>
+        <button id="toggleColorTargetBtn" style="width:auto; padding:6px 10px; font-size:12px;">Cambia X/O</button>
+      </div>
+      <div class="swatches" id="swatches" style="margin-top:8px;"></div>
+    </section>
+  </main>
+
+  <script>
+    const WS_URL = "wss://tris-web.onrender.com";
+    const PALETTE = [
+      { name: "Verde Fluorescente", hex: "#39ff88" },
+      { name: "Rosso Corallo", hex: "#ff6b6b" },
+      { name: "Ciano Neon", hex: "#00e5ff" },
+      { name: "Oro", hex: "#ffd166" },
+      { name: "Viola Elettrico", hex: "#b565ff" },
+      { name: "Arancio", hex: "#ff9f1c" },
+      { name: "Rosa", hex: "#ff5ca8" },
+      { name: "Blu Ghiaccio", hex: "#6ea8fe" },
+      { name: "Lime", hex: "#b8ff2c" },
+      { name: "Bianco", hex: "#f8f9fa" }
+    ];
+
+    const WIN_LINES = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    const gridEl = document.getElementById("grid");
+    const statusEl = document.getElementById("statusText");
+    const playerMetaEl = document.getElementById("playerMeta");
+    const rankBoxEl = document.getElementById("rankBox");
+    const rankLabelEl = document.getElementById("rankLabel");
+    const rankProgressTextEl = document.getElementById("rankProgressText");
+    const rankBarEl = document.getElementById("rankBar");
+    const leaderboardEl = document.getElementById("leaderboardText");
+    const modeSelect = document.getElementById("modeSelect");
+    const diffSelect = document.getElementById("diffSelect");
+    const symbolBtn = document.getElementById("symbolBtn");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const resetScoreBtn = document.getElementById("resetScoreBtn");
+    const colorTargetEl = document.getElementById("colorTarget");
+    const toggleColorTargetBtn = document.getElementById("toggleColorTargetBtn");
+    const swatchesEl = document.getElementById("swatches");
+
+    let playerId = localStorage.getItem("tris_pid");
+    if (!playerId) {
+      playerId = "USR-" + Math.random().toString(36).slice(2, 10).toUpperCase();
+      localStorage.setItem("tris_pid", playerId);
+    }
+
+    let colorX = localStorage.getItem("tris_color_x") || "#39ff88";
+    let colorO = localStorage.getItem("tris_color_o") || "#ff6b6b";
+    let colorTarget = "X";
+    let userSymbol = "X";
+    let scores = { X: 0, D: 0, O: 0 };
+    let rankedWins = Number(localStorage.getItem("tris_ranked_wins") || 0);
+
+    let board = Array(9).fill("");
+    let turn = "X";
+    let gameOver = false;
+    let winLine = null;
+
+    let ws = null;
+    let roomId = null;
+    let onlineSymbol = null;
+    let onlineTurn = "X";
+    let onlineBoard = Array(9).fill("");
+    let onlineGameOver = false;
+
+    const canvases = [];
+    for (let i = 0; i < 9; i++) {
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 160;
+      c.className = "cell-canvas";
+      c.addEventListener("click", () => onCellClick(i));
+      gridEl.appendChild(c);
+      canvases.push(c);
+    }
+
+    function isOnlineMode() {
+      return modeSelect.value === "casual" || modeSelect.value === "ranked";
+    }
+
+    function setStatus(msg, kind = "") {
+      statusEl.textContent = msg;
+      statusEl.className = "status" + (kind ? " " + kind : "");
+    }
+
+    function updateRankUI() {
+      const isRanked = modeSelect.value === "ranked";
+      rankBoxEl.classList.toggle("show", isRanked);
+      const step = rankedWins % 10;
+      const tier = Math.floor(rankedWins / 10);
+      const names = ["Bronzo I", "Argento I", "Oro I", "Platino I", "Diamante I", "Campione"];
+      rankLabelEl.textContent = "Grado: " + (names[tier] || "Campione");
+      rankProgressTextEl.textContent = `${step * 10}% (${step}/10)`;
+      rankBarEl.style.width = `${step * 10}%`;
+    }
+
+    function renderScores() {
+      document.getElementById("scoreX").textContent = scores.X;
+      document.getElementById("scoreD").textContent = scores.D;
+      document.getElementById("scoreO").textContent = scores.O;
+    }
+
+    function drawCell(i, val, highlight) {
+      const c = canvases[i];
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      ctx.fillStyle = highlight ? "rgba(57, 255, 136, 0.16)" : "#121730";
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      if (!val) return;
+      const color = val === "X" ? colorX : colorO;
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineWidth = 18;
+      ctx.shadowColor = "rgba(0,0,0,0.65)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 6;
+      ctx.strokeStyle = color;
+
+      if (val === "X") {
+        ctx.beginPath();
+        ctx.moveTo(38, 38);
+        ctx.lineTo(122, 122);
+        ctx.moveTo(122, 38);
+        ctx.lineTo(38, 122);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(80, 80, 44, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function renderBoard() {
+      const activeBoard = isOnlineMode() ? onlineBoard : board;
+      for (let i = 0; i < 9; i++) {
+        const hi = Array.isArray(winLine) && winLine.includes(i);
+        drawCell(i, activeBoard[i], hi);
+      }
+    }
+
+    function checkWinner(b) {
+      for (const line of WIN_LINES) {
+        const [a, b1, c] = line;
+        if (b[a] && b[a] === b[b1] && b[a] === b[c]) {
+          return { winner: b[a], line };
+        }
+      }
+      if (b.every(v => v !== "")) return { winner: "draw", line: null };
+      return null;
+    }
+
+    function cpuChooseMove() {
+      const cpuSym = userSymbol === "X" ? "O" : "X";
+      const diff = diffSelect.value;
+      const empty = board.map((v, i) => v === "" ? i : -1).filter(i => i !== -1);
+      if (!empty.length) return -1;
+
+      if (diff === "easy") {
+        return empty[Math.floor(Math.random() * empty.length)];
+      }
+      if (diff === "extreme" && Math.random() < 0.05) {
+        return empty[Math.floor(Math.random() * empty.length)];
+      }
+
+      function minimax(b, isMax) {
+        const res = checkWinner(b);
+        if (res) {
+          if (res.winner === cpuSym) return { score: 10 };
+          if (res.winner === userSymbol) return { score: -10 };
+          return { score: 0 };
+        }
+        let best = isMax ? { score: -Infinity, idx: -1 } : { score: Infinity, idx: -1 };
+        for (let i = 0; i < 9; i++) {
+          if (b[i] !== "") continue;
+          b[i] = isMax ? cpuSym : userSymbol;
+          const sc = minimax(b, !isMax).score;
+          b[i] = "";
+          if (isMax ? sc > best.score : sc < best.score) {
+            best = { score: sc, idx: i };
+          }
+        }
+        return best;
+      }
+
+      if (diff === "medium" && Math.random() < 0.45) {
+        return empty[Math.floor(Math.random() * empty.length)];
+      }
+      return minimax(board.slice(), true).idx;
+    }
+
+    function resetOfflineGame() {
+      board = Array(9).fill("");
+      turn = "X";
+      gameOver = false;
+      winLine = null;
+      renderBoard();
+
+      if (modeSelect.value === "cpu" && userSymbol === "O") {
+        setStatus("Turno CPU...");
+        setTimeout(() => {
+          const idx = cpuChooseMove();
+          if (idx !== -1) applyOfflineMove(idx);
+        }, 280);
+      } else {
+        setStatus(`Turno: ${turn}`);
+      }
+    }
+
+    function applyOfflineMove(index) {
+      if (gameOver || board[index] !== "") return;
+      board[index] = turn;
+      const res = checkWinner(board);
+      if (res) {
+        gameOver = true;
+        winLine = res.line;
+        renderBoard();
+        if (res.winner === "draw") {
+          scores.D++;
+          setStatus("Pareggio!", "ok");
+        } else {
+          scores[res.winner]++;
+          setStatus(`Ha vinto ${res.winner}!`, "ok");
+        }
+        renderScores();
+        return;
+      }
+      turn = turn === "X" ? "O" : "X";
+      renderBoard();
+      setStatus(`Turno: ${turn}`);
+
+      if (modeSelect.value === "cpu" && turn !== userSymbol) {
+        setTimeout(() => {
+          const idx = cpuChooseMove();
+          if (idx !== -1) applyOfflineMove(idx);
+        }, 260);
+      }
+    }
+
+    function connectOnline(mode) {
+      roomId = null;
+      onlineSymbol = null;
+      onlineBoard = Array(9).fill("");
+      onlineGameOver = false;
+      winLine = null;
+      renderBoard();
+      updateRankUI();
+      playerMetaEl.textContent = `ID: ${playerId} • ${mode.toUpperCase()}`;
+      setStatus("Connessione al server Render...", "");
+
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        try { ws.close(); } catch (_) {}
+      }
+
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: "hello", player_id: playerId }));
+        ws.send(JSON.stringify({ type: "find_match", mode }));
+        setStatus("Ricerca avversario...", "ok");
+      };
+
+      ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (_) { return; }
+
+        if (msg.type === "welcome") {
+          if (msg.player_id) {
+            playerId = msg.player_id;
+            localStorage.setItem("tris_pid", playerId);
+          }
+        } else if (msg.type === "waiting") {
+          setStatus("In attesa di un avversario...");
+        } else if (msg.type === "match_found") {
+          roomId = msg.room_id;
+          onlineSymbol = msg.symbol;
+          onlineTurn = msg.turn || "X";
+          onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : Array(9).fill("");
+          onlineGameOver = false;
+          winLine = null;
+          renderBoard();
+          setStatus(`Partita trovata! Sei ${onlineSymbol} — Turno: ${onlineTurn}`, "ok");
+        } else if (msg.type === "move") {
+          onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : onlineBoard;
+          onlineTurn = msg.turn || (onlineTurn === "X" ? "O" : "X");
+          renderBoard();
+          setStatus(`Turno: ${onlineTurn}`);
+        } else if (msg.type === "game_over") {
+          onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : onlineBoard;
+          winLine = msg.line || null;
+          onlineGameOver = true;
+          renderBoard();
+          if (msg.winner === "draw") {
+            scores.D++;
+            setStatus("Pareggio!", "ok");
+          } else {
+            scores[msg.winner] = (scores[msg.winner] || 0) + 1;
+            if (modeSelect.value === "ranked" && msg.winner === onlineSymbol) {
+              rankedWins++;
+              localStorage.setItem("tris_ranked_wins", String(rankedWins));
+              updateRankUI();
+            }
+            setStatus(`Ha vinto ${msg.winner}!`, "ok");
+          }
+          renderScores();
+        } else if (msg.type === "rematch_start") {
+          roomId = msg.room_id;
+          onlineSymbol = msg.symbol;
+          onlineTurn = msg.turn || "X";
+          onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : Array(9).fill("");
+          onlineGameOver = false;
+          winLine = null;
+          renderBoard();
+          setStatus(`Rivincita! Sei ${onlineSymbol} — Turno: ${onlineTurn}`, "ok");
+        } else if (msg.type === "opponent_left") {
+          roomId = null;
+          onlineGameOver = true;
+          setStatus("L'avversario ha lasciato la partita.", "error");
+        } else if (msg.type === "leaderboard") {
+          const rows = (msg.entries || []).slice(0, 5).map((e, i) => `${i + 1}. ${e.player_id} (${e.rating} pt)`);
+          leaderboardEl.textContent = rows.length ? "Classifica: " + rows.join(" • ") : "Classifica: nessun giocatore attivo";
+        }
+      };
+
+      ws.onerror = () => {
+        setStatus("Errore di connessione al server Render (riprova tra poco).", "error");
+      };
+
+      ws.onclose = () => {
+        if (isOnlineMode() && !onlineGameOver) {
+          setStatus("Connessione chiusa. Premi Nuova partita per riprovare.", "error");
+        }
+      };
+    }
+
+    function onCellClick(index) {
+      if (isOnlineMode()) {
+        if (!ws || ws.readyState !== WebSocket.OPEN || !roomId || onlineGameOver) return;
+        if (onlineTurn !== onlineSymbol || onlineBoard[index] !== "") return;
+        ws.send(JSON.stringify({ type: "move", room_id: roomId, index }));
+        return;
+      }
+      if (modeSelect.value === "cpu" && turn !== userSymbol) return;
+      applyOfflineMove(index);
+    }
+
+    function buildSwatches() {
+      swatchesEl.innerHTML = "";
+      PALETTE.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "swatch";
+        btn.title = item.name;
+        btn.style.background = item.hex;
+        const activeHex = colorTarget === "X" ? colorX : colorO;
+        if (activeHex.toLowerCase() === item.hex.toLowerCase()) btn.classList.add("active");
+        btn.addEventListener("click", () => {
+          if (colorTarget === "X") {
+            colorX = item.hex;
+            localStorage.setItem("tris_color_x", colorX);
+          } else {
+            colorO = item.hex;
+            localStorage.setItem("tris_color_o", colorO);
+          }
+          buildSwatches();
+          renderBoard();
+        });
+        swatchesEl.appendChild(btn);
+      });
+    }
+
+    modeSelect.addEventListener("change", () => {
+      updateRankUI();
+      if (isOnlineMode()) {
+        connectOnline(modeSelect.value);
+      } else {
+        if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+        playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
+        resetOfflineGame();
+      }
+    });
+
+    symbolBtn.addEventListener("click", () => {
+      userSymbol = userSymbol === "X" ? "O" : "X";
+      symbolBtn.textContent = `Simbolo: ${userSymbol}`;
+      if (!isOnlineMode()) resetOfflineGame();
+    });
+
+    newGameBtn.addEventListener("click", () => {
+      if (isOnlineMode()) {
+        if (ws && ws.readyState === WebSocket.OPEN && roomId && !onlineGameOver) {
+          ws.send(JSON.stringify({ type: "rematch", room_id: roomId }));
+          setStatus("Richiesta rivincita inviata...");
+        } else {
+          connectOnline(modeSelect.value);
+        }
+      } else {
+        resetOfflineGame();
+      }
+    });
+
+    resetScoreBtn.addEventListener("click", () => {
+      scores = { X: 0, D: 0, O: 0 };
+      renderScores();
+    });
+
+    toggleColorTargetBtn.addEventListener("click", () => {
+      colorTarget = colorTarget === "X" ? "O" : "X";
+      colorTargetEl.textContent = colorTarget;
+      buildSwatches();
+    });
+
+    playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
+    buildSwatches();
+    updateRankUI();
+    renderScores();
+    resetOfflineGame();
+  </script>
+</body>
+</html>
