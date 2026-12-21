@@ -17,6 +17,7 @@
       --accent: #38bdf8;
       --gold: #fbbf24;
       --ok: #22c55e;
+      --err: #fb7185;
     }
     * { box-sizing: border-box; }
     body {
@@ -32,7 +33,7 @@
     .app {
       width: 100%;
       max-width: 450px;
-      background: rgba(30, 22, 61, 0.88);
+      background: rgba(30, 22, 61, 0.92);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 20px;
@@ -41,6 +42,7 @@
     h1 { margin: 0; text-align: center; letter-spacing: 2px; font-size: 28px; }
     .sub { text-align: center; font-size: 12px; color: var(--accent); margin-top: 4px; font-weight: 600; }
     .status { text-align: center; font-size: 14px; color: var(--muted); margin: 10px 0 14px; min-height: 20px; }
+    .status.error { color: var(--err); }
 
     .ranked-box {
       display: none;
@@ -83,8 +85,14 @@
     .card small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; }
     .card strong { font-size: 20px; }
 
-    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
     canvas.cell {
+      display: block;
       width: 100%;
       aspect-ratio: 1 / 1;
       background: var(--cell);
@@ -135,38 +143,38 @@
       <div class="card"><small id="oTitle">VITTORIE O</small><strong id="scoreO">0</strong></div>
     </section>
 
-    <section class="board" id="board"></section>
+    <section class="board" id="board" aria-label="Griglia di gioco TRIS"></section>
 
     <section class="controls">
-      <select id="modeSelect">
+      <select id="modeSelect" aria-label="Modalità di gioco">
         <option value="cpu">vs CPU</option>
         <option value="local">2 Giocatori</option>
         <option value="online">Online (Casual)</option>
         <option value="ranked">Competitiva</option>
       </select>
-      <select id="diffSelect">
+      <select id="diffSelect" aria-label="Difficoltà CPU">
         <option value="Facile">Facile</option>
         <option value="Medio" selected>Medio</option>
         <option value="Difficile">Difficile</option>
         <option value="Estremo">Estremo (~5% win)</option>
       </select>
-      <button class="secondary" id="symbolBtn">Simbolo: X</button>
-      <button class="secondary" id="resetScoresBtn">Azzera punteggio</button>
-      <button class="primary" id="restartBtn">Nuova partita</button>
+      <button type="button" class="secondary" id="symbolBtn">Simbolo: X</button>
+      <button type="button" class="secondary" id="resetScoresBtn">Azzera punteggio</button>
+      <button type="button" class="primary" id="restartBtn">Nuova partita</button>
     </section>
 
     <section class="colors">
-      <select id="xColor"></select>
-      <select id="oColor"></select>
+      <select id="xColor" aria-label="Colore X"></select>
+      <select id="oColor" aria-label="Colore O"></select>
     </section>
   </main>
 
   <script>
     const SERVER_URL = "wss://tris-web.onrender.com";
     const WIN_LINES = [
-      [0,1,2],[3,4,5],[6,7,8],
-      [0,3,6],[1,4,7],[2,5,8],
-      [0,4,8],[2,4,6]
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
     ];
     const PALETTES = {
       "Azzurro": { shadow: "#0369a1", main: "#22d3ee" },
@@ -179,17 +187,28 @@
       "Rosa Neon": { shadow: "#be185d", main: "#f472b6" }
     };
     const RANKS = [
-      [0,"Bronzo I"],[1,"Bronzo II"],[2,"Argento I"],[3,"Argento II"],
-      [4,"Oro I"],[5,"Oro II"],[6,"Platino"],[7,"Diamante"],
-      [8,"Maestro"],[9,"Gran Maestro"],[10,"Leggenda (100%)"]
+      [0, "Bronzo I"], [1, "Bronzo II"], [2, "Argento I"], [3, "Argento II"],
+      [4, "Oro I"], [5, "Oro II"], [6, "Platino"], [7, "Diamante"],
+      [8, "Maestro"], [9, "Gran Maestro"], [10, "Leggenda (100%)"]
     ];
 
+    function generateId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return "USR-" + window.crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+      }
+      return "USR-" + Math.random().toString(36).slice(2, 10).toUpperCase();
+    }
+
     const playerId = (() => {
-      const saved = localStorage.getItem("tris_unique_id");
-      if (saved && /^USR-[A-Z0-9]+$/.test(saved)) return saved;
-      const created = "USR-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
-      localStorage.setItem("tris_unique_id", created);
-      return created;
+      try {
+        const saved = localStorage.getItem("tris_unique_id");
+        if (saved && /^USR-[A-Z0-9]+$/.test(saved)) return saved;
+        const created = generateId();
+        localStorage.setItem("tris_unique_id", created);
+        return created;
+      } catch (_) {
+        return generateId();
+      }
     })();
 
     const state = {
@@ -206,23 +225,44 @@
       scores: { X: 0, O: 0, Draws: 0 },
       streak: 0,
       leaderboard: [],
-      ws: null
+      ws: null,
+      cpuTimer: null,
+      matchEpoch: 0
     };
 
+    const statusEl = document.getElementById("status");
+    const modeSelectEl = document.getElementById("modeSelect");
+    const diffSelectEl = document.getElementById("diffSelect");
+    const xColorEl = document.getElementById("xColor");
+    const oColorEl = document.getElementById("oColor");
     const boardEl = document.getElementById("board");
+
+    function setStatus(text, isError = false) {
+      statusEl.textContent = text;
+      statusEl.classList.toggle("error", isError);
+    }
+
+    function clearCpuTimer() {
+      if (state.cpuTimer !== null) {
+        clearTimeout(state.cpuTimer);
+        state.cpuTimer = null;
+      }
+    }
+
     const cells = [];
     for (let i = 0; i < 9; i++) {
       const c = document.createElement("canvas");
-      c.width = 160; c.height = 160;
+      c.width = 160;
+      c.height = 160;
       c.className = "cell";
+      c.setAttribute("role", "button");
+      c.setAttribute("aria-label", `Cella ${i + 1}`);
       c.addEventListener("click", () => handleClick(i));
       boardEl.appendChild(c);
       cells.push(c);
     }
 
-    const xColorEl = document.getElementById("xColor");
-    const oColorEl = document.getElementById("oColor");
-    Object.keys(PALETTES).forEach(name => {
+    Object.keys(PALETTES).forEach((name) => {
       xColorEl.add(new Option("Colore X: " + name, name));
       oColorEl.add(new Option("Colore O: " + name, name));
     });
@@ -231,41 +271,53 @@
 
     function rankName(streak) {
       let current = RANKS[0][1];
-      for (const [t, n] of RANKS) if (streak >= t) current = n;
+      for (const [t, n] of RANKS) {
+        if (streak >= t) current = n;
+      }
       return current;
     }
 
     function drawSymbol(canvas, sym, isWin) {
       const ctx = canvas.getContext("2d");
+      if (!ctx) return;
       const s = canvas.width;
       ctx.clearRect(0, 0, s, s);
       if (sym === " ") return;
-      const pal = PALETTES[sym === "X" ? xColorEl.value : oColorEl.value];
+
+      const pal = PALETTES[sym === "X" ? xColorEl.value : oColorEl.value] || PALETTES["Azzurro"];
       ctx.lineCap = "round";
+
       if (isWin) {
         ctx.strokeStyle = "#38bdf8";
         ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.arc(s/2, s/2, s/2 - 14, 0, Math.PI * 2);
+        ctx.arc(s / 2, s / 2, s / 2 - 14, 0, Math.PI * 2);
         ctx.stroke();
       }
+
       if (sym === "X") {
         const p = 38;
         const drawXStroke = (ox, oy, color, w) => {
-          ctx.strokeStyle = color; ctx.lineWidth = w;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = w;
           ctx.beginPath();
-          ctx.moveTo(p+ox, p+oy); ctx.lineTo(s-p+ox, s-p+oy);
-          ctx.moveTo(s-p+ox, p+oy); ctx.lineTo(p+ox, s-p+oy);
+          ctx.moveTo(p + ox, p + oy);
+          ctx.lineTo(s - p + ox, s - p + oy);
+          ctx.moveTo(s - p + ox, p + oy);
+          ctx.lineTo(p + ox, s - p + oy);
           ctx.stroke();
         };
         drawXStroke(7, 7, pal.shadow, 26);
         drawXStroke(0, 0, pal.main, 26);
         drawXStroke(2, 2, "#0b071c", 9);
       } else {
-        const r = s/2 - 36;
+        const r = s / 2 - 36;
         const drawOStroke = (ox, oy, color, w) => {
-          ctx.strokeStyle = color; ctx.lineWidth = w;
-          ctx.beginPath(); ctx.arc(s/2+ox, s/2+oy, r, 0, Math.PI*2); ctx.stroke();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.arc(s / 2 + ox, s / 2 + oy, r, 0, Math.PI * 2);
+          ctx.stroke();
         };
         drawOStroke(7, 7, pal.shadow, 26);
         drawOStroke(0, 0, pal.main, 26);
@@ -279,37 +331,43 @@
         cells[i].classList.toggle("win", winSet.has(i));
         drawSymbol(cells[i], v, winSet.has(i));
       });
-      document.getElementById("scoreX").textContent = state.scores.X;
-      document.getElementById("scoreD").textContent = state.scores.Draws;
-      document.getElementById("scoreO").textContent = state.scores.O;
-      document.getElementById("xTitle").style.color = PALETTES[xColorEl.value].main;
-      document.getElementById("oTitle").style.color = PALETTES[oColorEl.value].main;
 
-      const pct = Math.round((Math.min(state.streak, 10) / 10) * 100);
+      document.getElementById("scoreX").textContent = String(state.scores.X);
+      document.getElementById("scoreD").textContent = String(state.scores.Draws);
+      document.getElementById("scoreO").textContent = String(state.scores.O);
+
+      const xPal = PALETTES[xColorEl.value] || PALETTES["Azzurro"];
+      const oPal = PALETTES[oColorEl.value] || PALETTES["Rosso Corallo"];
+      document.getElementById("xTitle").style.color = xPal.main;
+      document.getElementById("oTitle").style.color = oPal.main;
+
+      const clampedStreak = Math.max(0, Math.min(10, Number(state.streak) || 0));
+      const pct = Math.round((clampedStreak / 10) * 100);
       document.getElementById("rankedBox").classList.toggle("active", state.mode === "ranked");
-      document.getElementById("rankName").textContent = `Grado: ${rankName(state.streak)}`;
-      document.getElementById("streakText").textContent = `${pct}% (${state.streak}/10)`;
+      document.getElementById("rankName").textContent = `Grado: ${rankName(clampedStreak)}`;
+      document.getElementById("streakText").textContent = `${pct}% (${clampedStreak}/10)`;
       document.getElementById("barFill").style.width = `${pct}%`;
       document.getElementById("barLabel").textContent = `${pct}%`;
 
-      const lb = state.leaderboard.slice(0, 3).map((e, idx) =>
-        `#${idx+1} ${e.id === playerId ? "Tu" : e.id} (${e.streak*10}%)`
-      );
+      const lb = (Array.isArray(state.leaderboard) ? state.leaderboard : [])
+        .slice(0, 3)
+        .map((e, idx) => `#${idx + 1} ${e.id === playerId ? "Tu" : e.id} (${(Number(e.streak) || 0) * 10}%)`);
       document.getElementById("leaderboard").textContent = "Classifica: " + (lb.join(" • ") || "in attesa...");
+
       document.getElementById("idBadge").textContent = state.opponentId
         ? `ID: ${playerId} vs ${state.opponentId}`
         : `ID: ${playerId} • ${state.mode.toUpperCase()}`;
     }
 
     function checkWin(board, sym) {
-      return WIN_LINES.find(([a,b,c]) => board[a] === sym && board[b] === sym && board[c] === sym) || null;
+      return WIN_LINES.find(([a, b, c]) => board[a] === sym && board[b] === sym && board[c] === sym) || null;
     }
 
     function findImmediate(board, sym) {
-      for (const [a,b,c] of WIN_LINES) {
+      for (const [a, b, c] of WIN_LINES) {
         const line = [board[a], board[b], board[c]];
-        if (line.filter(x => x === sym).length === 2 && line.includes(" ")) {
-          return [a,b,c][line.indexOf(" ")];
+        if (line.filter((x) => x === sym).length === 2 && line.includes(" ")) {
+          return [a, b, c][line.indexOf(" ")];
         }
       }
       return null;
@@ -322,56 +380,271 @@
 
       if (isMax) {
         let best = -Infinity;
-        for (let i = 0; i < 9; i++) if (board[i] === " ") {
-          board[i] = state.cpu;
-          best = Math.max(best, minimax(board, depth + 1, false, alpha, beta));
-          board[i] = " ";
-          alpha = Math.max(alpha, best);
-          if (beta <= alpha) break;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === " ") {
+            board[i] = state.cpu;
+            best = Math.max(best, minimax(board, depth + 1, false, alpha, beta));
+            board[i] = " ";
+            alpha = Math.max(alpha, best);
+            if (beta <= alpha) break;
+          }
         }
         return best;
       } else {
         let best = Infinity;
-        for (let i = 0; i < 9; i++) if (board[i] === " ") {
-          board[i] = state.human;
-          best = Math.min(best, minimax(board, depth + 1, true, alpha, beta));
-          board[i] = " ";
-          beta = Math.min(beta, best);
-          if (beta <= alpha) break;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === " ") {
+            board[i] = state.human;
+            best = Math.min(best, minimax(board, depth + 1, true, alpha, beta));
+            board[i] = " ";
+            beta = Math.min(beta, best);
+            if (beta <= alpha) break;
+          }
         }
         return best;
       }
     }
 
     function getCpuMove() {
-      const avail = state.board.map((v, i) => v === " " ? i : -1).filter(i => i >= 0);
+      const avail = state.board.map((v, i) => (v === " " ? i : -1)).filter((i) => i >= 0);
       if (!avail.length) return null;
-      const diff = document.getElementById("diffSelect").value;
+
+      const diff = diffSelectEl.value;
       if (diff === "Facile") return avail[Math.floor(Math.random() * avail.length)];
       if (diff === "Medio") {
-        return findImmediate(state.board, state.cpu) ?? findImmediate(state.board, state.human) ?? avail[Math.floor(Math.random() * avail.length)];
+        return (
+          findImmediate(state.board, state.cpu) ??
+          findImmediate(state.board, state.human) ??
+          avail[Math.floor(Math.random() * avail.length)]
+        );
       }
-      const order = [4,0,2,6,8,1,3,5,7];
+
+      const order = [4, 0, 2, 6, 8, 1, 3, 5, 7];
       const scored = [];
-      for (const i of order) if (state.board[i] === " ") {
-        state.board[i] = state.cpu;
-        const score = minimax(state.board, 0, false, -Infinity, Infinity);
-        state.board[i] = " ";
-        scored.push({ i, score });
+      for (const i of order) {
+        if (state.board[i] === " ") {
+          state.board[i] = state.cpu;
+          const score = minimax(state.board, 0, false, -Infinity, Infinity);
+          state.board[i] = " ";
+          scored.push({ i, score });
+        }
       }
-      scored.sort((a,b) => b.score - a.score);
+      scored.sort((a, b) => b.score - a.score);
+
       if (diff === "Estremo") {
         const winNow = findImmediate(state.board, state.cpu);
         if (winNow !== null) return winNow;
         const blockNow = findImmediate(state.board, state.human);
         if (blockNow !== null) return blockNow;
-        const sub = scored.filter(x => x.score < scored[0].score);
-        if (sub.length && Math.random() < 0.08) return sub[Math.floor(Math.random() * sub.length)].i;
+        const sub = scored.filter((x) => x.score < scored[0].score);
+        if (sub.length && Math.random() < 0.08) {
+          return sub[Math.floor(Math.random() * sub.length)].i;
+        }
       }
-      const bestMoves = scored.filter(x => x.score === scored[0].score);
+
+      const bestMoves = scored.filter((x) => x.score === scored[0].score);
       return bestMoves[Math.floor(Math.random() * bestMoves.length)].i;
     }
 
     function applyMove(idx, sym, remote = false) {
+      if (typeof idx !== "number" || idx < 0 || idx > 8) return;
       if (state.gameOver || state.board[idx] !== " ") return;
+
       state.board[idx] = sym;
+      if (!remote && (state.mode === "online" || state.mode === "ranked") && state.ws?.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({ type: "move", index: idx }));
+      }
+
+      const win = checkWin(state.board, sym);
+      if (win) {
+        clearCpuTimer();
+        state.gameOver = true;
+        state.winLine = win;
+        state.scores[sym] = (state.scores[sym] || 0) + 1;
+        if (state.mode === "ranked" && state.onlineSymbol) {
+          state.streak = sym === state.onlineSymbol ? Math.min(10, state.streak + 1) : 0;
+        }
+        setStatus(`Vince ${sym}!`);
+        render();
+        return;
+      }
+
+      if (!state.board.includes(" ")) {
+        clearCpuTimer();
+        state.gameOver = true;
+        state.scores.Draws = (state.scores.Draws || 0) + 1;
+        setStatus("Pareggio!");
+        render();
+        return;
+      }
+
+      state.turn = sym === "X" ? "O" : "X";
+      setStatus(`Turno di ${state.turn}`);
+      render();
+    }
+
+    function scheduleCpuMove() {
+      clearCpuTimer();
+      const epoch = state.matchEpoch;
+      state.cpuTimer = setTimeout(() => {
+        if (epoch !== state.matchEpoch) return;
+        if (state.mode !== "cpu" || state.gameOver || state.turn !== state.cpu) return;
+        const move = getCpuMove();
+        if (move !== null) applyMove(move, state.cpu);
+      }, 260);
+    }
+
+    function handleClick(idx) {
+      if (state.gameOver || state.board[idx] !== " ") return;
+      if (state.mode === "local") {
+        applyMove(idx, state.turn);
+        return;
+      }
+      if (state.mode === "cpu") {
+        if (state.turn !== state.human) return;
+        applyMove(idx, state.human);
+        if (!state.gameOver && state.turn === state.cpu) scheduleCpuMove();
+        return;
+      }
+      if (!state.roomId || state.turn !== state.onlineSymbol) return;
+      applyMove(idx, state.onlineSymbol);
+    }
+
+    function closeWs() {
+      if (state.ws) {
+        state.ws.onopen = null;
+        state.ws.onmessage = null;
+        state.ws.onerror = null;
+        state.ws.onclose = null;
+        try { state.ws.close(); } catch (_) {}
+        state.ws = null;
+      }
+    }
+
+    function connectWs() {
+      closeWs();
+      state.roomId = null;
+      state.opponentId = null;
+      state.onlineSymbol = null;
+      render();
+
+      setStatus("Connessione al server di matchmaking...");
+      const ws = new WebSocket(SERVER_URL);
+      state.ws = ws;
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          type: "find_match",
+          queue_mode: state.mode,
+          unique_id: playerId,
+          streak: state.mode === "ranked" ? state.streak : 0,
+          rank: state.mode === "ranked" ? rankName(state.streak) : null
+        }));
+      };
+
+      ws.onmessage = (ev) => {
+        let msg = null;
+        try { msg = JSON.parse(ev.data); } catch (_) { return; }
+        if (!msg || typeof msg !== "object") return;
+
+        if (msg.type === "queued") {
+          setStatus("Ricerca avversario...");
+        } else if (msg.type === "match_found" && String(msg.opponent_id || "").startsWith("USR-")) {
+          state.matchEpoch++;
+          resetBoardOnly();
+          state.roomId = msg.room_id;
+          state.opponentId = msg.opponent_id;
+          state.onlineSymbol = msg.symbol;
+          setStatus(`Match trovato! Sei ${msg.symbol} • Turno di X`);
+          render();
+        } else if (msg.type === "opponent_move") {
+          const oppSym = state.onlineSymbol === "X" ? "O" : "X";
+          applyMove(msg.index, oppSym, true);
+        } else if (msg.type === "rematch_start") {
+          state.matchEpoch++;
+          resetBoardOnly();
+          setStatus("Rivincita! Turno di X");
+          render();
+        } else if (msg.type === "leaderboard_update") {
+          state.leaderboard = Array.isArray(msg.leaderboard) ? msg.leaderboard : [];
+          render();
+        } else if (msg.type === "opponent_left") {
+          state.gameOver = true;
+          setStatus("Avversario disconnesso", true);
+          render();
+        }
+      };
+
+      ws.onerror = () => {
+        setStatus("Errore di connessione al server Render (riprova tra poco).", true);
+      };
+
+      ws.onclose = () => {
+        if (state.mode === "online" || state.mode === "ranked") {
+          state.roomId = null;
+          state.opponentId = null;
+          render();
+        }
+      };
+    }
+
+    function resetBoardOnly() {
+      clearCpuTimer();
+      state.board = Array(9).fill(" ");
+      state.turn = "X";
+      state.gameOver = false;
+      state.winLine = null;
+    }
+
+    function restart() {
+      state.matchEpoch++;
+      if ((state.mode === "online" || state.mode === "ranked") && state.roomId && state.ws?.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({ type: "rematch" }));
+        return;
+      }
+      resetBoardOnly();
+      if (state.mode === "online" || state.mode === "ranked") {
+        connectWs();
+      } else {
+        setStatus(`Turno di ${state.turn} • ${state.mode === "cpu" ? `vs CPU (${diffSelectEl.value})` : "2 Giocatori"}`);
+        render();
+        if (state.mode === "cpu" && state.turn === state.cpu) scheduleCpuMove();
+      }
+    }
+
+    modeSelectEl.addEventListener("change", (e) => {
+      state.matchEpoch++;
+      clearCpuTimer();
+      state.mode = e.target.value;
+      resetBoardOnly();
+      state.roomId = null;
+      state.opponentId = null;
+      state.onlineSymbol = null;
+      if (state.mode === "online" || state.mode === "ranked") {
+        connectWs();
+      } else {
+        closeWs();
+        setStatus(`Turno di ${state.turn} • ${state.mode === "cpu" ? `vs CPU (${diffSelectEl.value})` : "2 Giocatori"}`);
+        render();
+      }
+    });
+
+    document.getElementById("symbolBtn").addEventListener("click", () => {
+      state.human = state.human === "X" ? "O" : "X";
+      state.cpu = state.human === "X" ? "O" : "X";
+      document.getElementById("symbolBtn").textContent = `Simbolo: ${state.human}`;
+      restart();
+    });
+
+    document.getElementById("resetScoresBtn").addEventListener("click", () => {
+      state.scores = { X: 0, O: 0, Draws: 0 };
+      render();
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", restart);
+    [xColorEl, oColorEl, diffSelectEl].forEach((el) => el.addEventListener("change", render));
+
+    render();
+  </script>
+</body>
+</html>
