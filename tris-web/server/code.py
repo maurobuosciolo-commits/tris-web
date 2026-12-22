@@ -240,7 +240,7 @@ class TrisServer:
                     self.by_id[win_pid].wins += 1
                     self.by_id[win_pid].rating += 25
                 if lose_pid in self.by_id:
-                    self.by_id[lose_pid].rating = max(0, self.by_id[lose_pid].rating - 15)
+                    self.by_id[lose_pid].rating = max(0, self.by_id[lose_pid].rating - 25)
 
             over = {
                 "type": "game_over",
