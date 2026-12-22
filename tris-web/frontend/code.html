@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TRIS — Web Edition</title>
+  <title>Arcade Hub — TRIS & Mini-Giochi</title>
   <style>
     :root {
       --bg: #0b0d17;
@@ -33,12 +33,35 @@
 
     .app {
       width: 100%;
-      max-width: 520px;
+      max-width: 560px;
       background: linear-gradient(180deg, var(--panel) 0%, #0f1324 100%);
       border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 22px;
       padding: 20px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .back-btn {
+      width: auto;
+      padding: 8px 14px;
+      font-size: 14px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .back-arrow {
+      font-size: 17px;
+      line-height: 1;
     }
 
     h1 {
@@ -55,6 +78,77 @@
       color: var(--muted);
     }
 
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* MENU */
+    .menu-footer {
+      margin-top: 14px;
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .game-grid {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .game-card {
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(79, 124, 255, 0.65);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(57, 255, 136, 0.16);
+      color: var(--ok);
+      margin-bottom: 8px;
+    }
+
+    .badge.soon {
+      background: rgba(255, 209, 102, 0.16);
+      color: #ffd166;
+    }
+
+    .game-title {
+      font-size: 19px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .game-desc {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* TRIS */
     .status {
       margin-top: 10px;
       text-align: center;
@@ -180,8 +274,14 @@
       cursor: pointer;
     }
 
-    button:hover { filter: brightness(1.08); }
+    button:hover:not(:disabled) { filter: brightness(1.08); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary { background: var(--accent); border-color: transparent; }
+
+    .toggle-off {
+      border-color: rgba(255, 92, 119, 0.55);
+      color: #ff9aa9;
+    }
 
     .colors {
       margin-top: 12px;
@@ -202,6 +302,7 @@
       display: flex;
       gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .swatches {
@@ -222,69 +323,168 @@
       border-color: #ffffff;
       transform: scale(1.12);
     }
+
+    /* SNAKE */
+    .snake-canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: block;
+      border-radius: 16px;
+      background: #0e1326;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .dpad {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      max-width: 240px;
+      margin-inline: auto;
+    }
   </style>
 </head>
 <body>
   <main class="app">
-    <h1>TRIS</h1>
-    <div class="sub" id="playerMeta">ID: ... • OFFLINE</div>
-    <div class="status" id="statusText">Pronto.</div>
+    <!-- MENU INIZIALE -->
+    <section class="screen active" id="menuScreen">
+      <h1>ARCADE HUB</h1>
+      <div class="sub">Scegli un gioco per iniziare</div>
 
-    <section class="rank-box" id="rankBox">
-      <div class="rank-top">
-        <span id="rankLabel">Grado: Bronzo I</span>
-        <span id="rankProgressText">0% (0/10)</span>
+      <div class="game-grid">
+        <article class="game-card">
+          <div>
+            <span class="badge">ONLINE + OFFLINE</span>
+            <h2 class="game-title">TRIS 3D</h2>
+            <p class="game-desc">CPU, 2 Giocatori, Online Casual e Competitiva con classifica sempre salvata, percentuale e audio.</p>
+          </div>
+          <button class="primary" id="openTrisBtn">Gioca a TRIS</button>
+        </article>
+
+        <article class="game-card">
+          <div>
+            <span class="badge">ARCADE</span>
+            <h2 class="game-title">Snake</h2>
+            <p class="game-desc">Raccogli i punti senza colpire i bordi o la coda. Supporta tastiera e controlli touch.</p>
+          </div>
+          <button id="openSnakeBtn">Gioca a Snake</button>
+        </article>
+
+        <article class="game-card">
+          <div>
+            <span class="badge soon">PROSSIMAMENTE</span>
+            <h2 class="game-title">Nuovo gioco</h2>
+            <p class="game-desc">Slot pronto per aggiungere Forza 4, Memory o un altro minigioco in futuro.</p>
+          </div>
+          <button disabled>In arrivo</button>
+        </article>
       </div>
-      <div class="bar"><div id="rankBar"></div></div>
-      <div class="leaderboard" id="leaderboardText">Classifica: in attesa...</div>
+
+      <div class="menu-footer">
+        <span style="font-size:13px; color:var(--muted);" id="menuSaveHint">Salvataggio automatico attivo</span>
+        <button class="back-btn" id="menuAutosaveBtn">Autosave: ON</button>
+      </div>
     </section>
 
-    <section class="scores">
-      <div class="score-card">
-        <div class="score-label">VITTORIE X</div>
-        <div class="score-val" id="scoreX">0</div>
+    <!-- SCHERMATA TRIS -->
+    <section class="screen" id="trisScreen">
+      <div class="topbar">
+        <button class="back-btn" id="backFromTrisBtn" aria-label="Torna al menu">
+          <span class="back-arrow">←</span> Menu
+        </button>
+        <span class="sub" id="playerMeta" style="margin:0;">ID: ... • OFFLINE</span>
       </div>
-      <div class="score-card">
-        <div class="score-label">PAREGGI</div>
-        <div class="score-val" id="scoreD">0</div>
-      </div>
-      <div class="score-card">
-        <div class="score-label">VITTORIE O</div>
-        <div class="score-val" id="scoreO">0</div>
-      </div>
-    </section>
 
-    <section class="board-wrap">
-      <div class="grid" id="grid"></div>
-    </section>
+      <h1>TRIS</h1>
+      <div class="status" id="statusText">Pronto.</div>
 
-    <section class="controls">
-      <select id="modeSelect">
-        <option value="cpu">vs CPU</option>
-        <option value="local">2 Giocatori</option>
-        <option value="casual">Online (Casual)</option>
-        <option value="ranked">Competitiva</option>
-      </select>
-      <select id="diffSelect">
-        <option value="easy">Facile</option>
-        <option value="medium" selected>Medio</option>
-        <option value="hard">Difficile</option>
-        <option value="extreme">Estremo</option>
-      </select>
-      <button id="symbolBtn">Simbolo: X</button>
-      <button id="resetScoreBtn">Azzera punteggio</button>
-      <button class="primary" id="newGameBtn" style="grid-column: span 2;">Nuova partita</button>
-    </section>
-
-    <section class="colors">
-      <div class="colors-row">
-        <span style="font-size:13px; color:var(--muted);">Colori (target: <strong id="colorTarget">X</strong>)</span>
-        <div class="colors-actions">
-          <button id="soundBtn" style="width:auto; padding:6px 10px; font-size:12px;">Audio: ON</button>
-          <button id="toggleColorTargetBtn" style="width:auto; padding:6px 10px; font-size:12px;">Cambia X/O</button>
+      <section class="rank-box" id="rankBox">
+        <div class="rank-top">
+          <span id="rankLabel">Grado: Bronzo I</span>
+          <span id="rankProgressText">0% (0/10)</span>
         </div>
+        <div class="bar"><div id="rankBar"></div></div>
+        <div class="leaderboard" id="leaderboardText">Classifica: in attesa...</div>
+      </section>
+
+      <section class="scores">
+        <div class="score-card">
+          <div class="score-label">VITTORIE X</div>
+          <div class="score-val" id="scoreX">0</div>
+        </div>
+        <div class="score-card">
+          <div class="score-label">PAREGGI</div>
+          <div class="score-val" id="scoreD">0</div>
+        </div>
+        <div class="score-card">
+          <div class="score-label">VITTORIE O</div>
+          <div class="score-val" id="scoreO">0</div>
+        </div>
+      </section>
+
+      <section class="board-wrap">
+        <div class="grid" id="grid"></div>
+      </section>
+
+      <section class="controls">
+        <select id="modeSelect">
+          <option value="cpu">vs CPU</option>
+          <option value="local">2 Giocatori</option>
+          <option value="casual">Online (Casual)</option>
+          <option value="ranked">Competitiva</option>
+        </select>
+        <select id="diffSelect">
+          <option value="easy">Facile</option>
+          <option value="medium" selected>Medio</option>
+          <option value="hard">Difficile</option>
+          <option value="extreme">Estremo</option>
+        </select>
+        <button id="symbolBtn">Simbolo: X</button>
+        <button id="resetScoreBtn">Azzera punteggio</button>
+        <button class="primary" id="newGameBtn" style="grid-column: span 2;">Nuova partita</button>
+      </section>
+
+      <section class="colors">
+        <div class="colors-row">
+          <span style="font-size:13px; color:var(--muted);">Colori (target: <strong id="colorTarget">X</strong>)</span>
+          <div class="colors-actions">
+            <button id="trisAutosaveBtn" style="width:auto; padding:6px 10px; font-size:12px;">Autosave: ON</button>
+            <button id="soundBtn" style="width:auto; padding:6px 10px; font-size:12px;">Audio: ON</button>
+            <button id="toggleColorTargetBtn" style="width:auto; padding:6px 10px; font-size:12px;">Cambia X/O</button>
+          </div>
+        </div>
+        <div class="swatches" id="swatches" style="margin-top:8px;"></div>
+      </section>
+    </section>
+
+    <!-- SCHERMATA SNAKE -->
+    <section class="screen" id="snakeScreen">
+      <div class="topbar">
+        <button class="back-btn" id="backFromSnakeBtn" aria-label="Torna al menu">
+          <span class="back-arrow">←</span> Menu
+        </button>
+        <span class="sub" id="snakeScoreText" style="margin:0; font-weight:700; color:#39ff88;">Punti: 0 • Record: 0</span>
       </div>
-      <div class="swatches" id="swatches" style="margin-top:8px;"></div>
+
+      <h1>SNAKE</h1>
+      <div class="status" id="snakeStatus">Premi Avvia o usa le frecce.</div>
+
+      <section class="board-wrap">
+        <canvas class="snake-canvas" id="snakeCanvas" width="360" height="360"></canvas>
+      </section>
+
+      <div class="dpad">
+        <div></div>
+        <button data-dir="up">↑</button>
+        <div></div>
+        <button data-dir="left">←</button>
+        <button data-dir="down">↓</button>
+        <button data-dir="right">→</button>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="snakeStartBtn" style="grid-column: span 2;">Avvia / Riavvia Snake</button>
+      </div>
     </section>
   </main>
 
@@ -309,6 +509,74 @@
       [0, 4, 8], [2, 4, 6]
     ];
 
+    const menuScreen = document.getElementById("menuScreen");
+    const trisScreen = document.getElementById("trisScreen");
+    const snakeScreen = document.getElementById("snakeScreen");
+    const menuAutosaveBtn = document.getElementById("menuAutosaveBtn");
+    const trisAutosaveBtn = document.getElementById("trisAutosaveBtn");
+    const menuSaveHint = document.getElementById("menuSaveHint");
+
+    // --- STORAGE & AUTOSAVE ---
+    let autosaveEnabled = localStorage.getItem("tris_autosave") !== "0";
+
+    function forceStorageSet(key, value) {
+      try { localStorage.setItem(key, value); } catch (_) {}
+    }
+
+    function safeStorageSet(key, value) {
+      if (!autosaveEnabled) return;
+      forceStorageSet(key, value);
+    }
+
+    function saveLeaderboardCache(entries) {
+      forceStorageSet("tris_leaderboard_cache", JSON.stringify(entries || []));
+    }
+
+    function updateAutosaveUI() {
+      const label = autosaveEnabled ? "Autosave: ON" : "Autosave: OFF";
+      menuAutosaveBtn.textContent = label;
+      trisAutosaveBtn.textContent = label;
+      menuAutosaveBtn.classList.toggle("toggle-off", !autosaveEnabled);
+      trisAutosaveBtn.classList.toggle("toggle-off", !autosaveEnabled);
+      menuSaveHint.textContent = autosaveEnabled
+        ? "Salvataggio automatico attivo (classifiche sempre salvate)"
+        : "Autosave disattivato (classifiche sempre salvate)";
+    }
+
+    function toggleAutosave() {
+      autosaveEnabled = !autosaveEnabled;
+      forceStorageSet("tris_autosave", autosaveEnabled ? "1" : "0");
+      updateAutosaveUI();
+      if (autosaveEnabled) {
+        saveProgress();
+        safeStorageSet("tris_color_x", colorX);
+        safeStorageSet("tris_color_o", colorO);
+        safeStorageSet("tris_sound", soundEnabled ? "1" : "0");
+        safeStorageSet("tris_mode", modeSelect.value);
+        safeStorageSet("tris_diff", diffSelect.value);
+        safeStorageSet("tris_snake_best", String(snakeBest));
+      }
+    }
+
+    menuAutosaveBtn.addEventListener("click", toggleAutosave);
+    trisAutosaveBtn.addEventListener("click", toggleAutosave);
+
+    function showScreen(name) {
+      menuScreen.classList.toggle("active", name === "menu");
+      trisScreen.classList.toggle("active", name === "tris");
+      snakeScreen.classList.toggle("active", name === "snake");
+      if (name !== "snake") stopSnake();
+    }
+
+    document.getElementById("openTrisBtn").addEventListener("click", () => showScreen("tris"));
+    document.getElementById("openSnakeBtn").addEventListener("click", () => {
+      showScreen("snake");
+      initSnake();
+    });
+    document.getElementById("backFromTrisBtn").addEventListener("click", () => showScreen("menu"));
+    document.getElementById("backFromSnakeBtn").addEventListener("click", () => showScreen("menu"));
+
+    // --- AUDIO ---
     const gridEl = document.getElementById("grid");
     const statusEl = document.getElementById("statusText");
     const playerMetaEl = document.getElementById("playerMeta");
@@ -354,38 +622,34 @@
       } catch (_) {}
     }
 
-    function playMoveBeep(symbol) {
-      playTone(symbol === "X" ? 660 : 520, 0.085, "triangle", 0.13);
-    }
-
+    function playMoveBeep(symbol) { playTone(symbol === "X" ? 660 : 520, 0.085, "triangle", 0.13); }
     function playWinBeep() {
       playTone(784, 0.11, "sine", 0.12);
       setTimeout(() => playTone(1046, 0.18, "sine", 0.12), 110);
     }
-
     function playLoseBeep() {
       playTone(320, 0.14, "sawtooth", 0.08);
       setTimeout(() => playTone(220, 0.22, "sawtooth", 0.08), 140);
     }
+    function playDrawBeep() { playTone(440, 0.14, "sine", 0.09); }
+    function updateSoundBtn() { soundBtn.textContent = soundEnabled ? "Audio: ON" : "Audio: OFF"; }
 
-    function playDrawBeep() {
-      playTone(440, 0.14, "sine", 0.09);
-    }
-
-    function updateSoundBtn() {
-      soundBtn.textContent = soundEnabled ? "Audio: ON" : "Audio: OFF";
-    }
-
+    // --- STATO TRIS ---
     let playerId = localStorage.getItem("tris_pid");
     if (!playerId) {
       playerId = "USR-" + Math.random().toString(36).slice(2, 10).toUpperCase();
-      localStorage.setItem("tris_pid", playerId);
+      forceStorageSet("tris_pid", playerId);
     }
 
     let colorX = localStorage.getItem("tris_color_x") || "#39ff88";
     let colorO = localStorage.getItem("tris_color_o") || "#ff6b6b";
     let colorTarget = "X";
     let userSymbol = "X";
+
+    const savedMode = localStorage.getItem("tris_mode");
+    const savedDiff = localStorage.getItem("tris_diff");
+    if (savedMode && [...modeSelect.options].some(o => o.value === savedMode)) modeSelect.value = savedMode;
+    if (savedDiff && [...diffSelect.options].some(o => o.value === savedDiff)) diffSelect.value = savedDiff;
 
     let scores = (() => {
       try {
@@ -400,9 +664,16 @@
     let rankedStep = Number(localStorage.getItem("tris_ranked_step") || 0);
 
     function saveProgress() {
-      localStorage.setItem("tris_scores", JSON.stringify(scores));
-      localStorage.setItem("tris_ranked_wins", String(rankedWins));
-      localStorage.setItem("tris_ranked_step", String(rankedStep));
+      safeStorageSet("tris_scores", JSON.stringify(scores));
+      forceStorageSet("tris_ranked_wins", String(rankedWins));
+      forceStorageSet("tris_ranked_step", String(rankedStep));
+    }
+
+    function renderLeaderboardEntries(entries) {
+      const rows = (entries || []).slice(0, 5).map((e, i) => `${i + 1}. ${e.player_id} (${e.rating} pt)`);
+      leaderboardEl.textContent = rows.length
+        ? "Classifica: " + rows.join(" • ")
+        : "Classifica: nessun giocatore attivo";
     }
 
     let board = Array(9).fill("");
@@ -458,13 +729,10 @@
       const c = canvases[i];
       const ctx = c.getContext("2d");
       ctx.clearRect(0, 0, c.width, c.height);
-
       ctx.fillStyle = highlight ? "rgba(57, 255, 136, 0.16)" : "#121730";
       ctx.fillRect(0, 0, c.width, c.height);
-
       if (!val) return;
       const color = val === "X" ? colorX : colorO;
-
       ctx.save();
       ctx.lineCap = "round";
       ctx.lineWidth = 18;
@@ -472,7 +740,6 @@
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 6;
       ctx.strokeStyle = color;
-
       if (val === "X") {
         ctx.beginPath();
         ctx.moveTo(38, 38);
@@ -499,9 +766,7 @@
     function checkWinner(b) {
       for (const line of WIN_LINES) {
         const [a, b1, c] = line;
-        if (b[a] && b[a] === b[b1] && b[a] === b[c]) {
-          return { winner: b[a], line };
-        }
+        if (b[a] && b[a] === b[b1] && b[a] === b[c]) return { winner: b[a], line };
       }
       if (b.every(v => v !== "")) return { winner: "draw", line: null };
       return null;
@@ -512,13 +777,8 @@
       const diff = diffSelect.value;
       const empty = board.map((v, i) => v === "" ? i : -1).filter(i => i !== -1);
       if (!empty.length) return -1;
-
-      if (diff === "easy") {
-        return empty[Math.floor(Math.random() * empty.length)];
-      }
-      if (diff === "extreme" && Math.random() < 0.05) {
-        return empty[Math.floor(Math.random() * empty.length)];
-      }
+      if (diff === "easy") return empty[Math.floor(Math.random() * empty.length)];
+      if (diff === "extreme" && Math.random() < 0.05) return empty[Math.floor(Math.random() * empty.length)];
 
       function minimax(b, isMax) {
         const res = checkWinner(b);
@@ -533,16 +793,12 @@
           b[i] = isMax ? cpuSym : userSymbol;
           const sc = minimax(b, !isMax).score;
           b[i] = "";
-          if (isMax ? sc > best.score : sc < best.score) {
-            best = { score: sc, idx: i };
-          }
+          if (isMax ? sc > best.score : sc < best.score) best = { score: sc, idx: i };
         }
         return best;
       }
 
-      if (diff === "medium" && Math.random() < 0.45) {
-        return empty[Math.floor(Math.random() * empty.length)];
-      }
+      if (diff === "medium" && Math.random() < 0.45) return empty[Math.floor(Math.random() * empty.length)];
       return minimax(board.slice(), true).idx;
     }
 
@@ -552,7 +808,6 @@
       gameOver = false;
       winLine = null;
       renderBoard();
-
       if (modeSelect.value === "cpu" && userSymbol === "O") {
         setStatus("Turno CPU...");
         setTimeout(() => {
@@ -569,7 +824,6 @@
       const movedSymbol = turn;
       board[index] = movedSymbol;
       playMoveBeep(movedSymbol);
-
       const res = checkWinner(board);
       if (res) {
         gameOver = true;
@@ -603,7 +857,6 @@
       turn = turn === "X" ? "O" : "X";
       renderBoard();
       setStatus(`Turno: ${turn}`);
-
       if (modeSelect.value === "cpu" && turn !== userSymbol) {
         setTimeout(() => {
           const idx = cpuChooseMove();
@@ -628,21 +881,18 @@
       }
 
       ws = new WebSocket(WS_URL);
-
       ws.onopen = () => {
         ws.send(JSON.stringify({ type: "hello", player_id: playerId }));
         ws.send(JSON.stringify({ type: "find_match", mode }));
         setStatus("Ricerca avversario...", "ok");
       };
-
       ws.onmessage = (ev) => {
         let msg;
         try { msg = JSON.parse(ev.data); } catch (_) { return; }
-
         if (msg.type === "welcome") {
           if (msg.player_id) {
             playerId = msg.player_id;
-            localStorage.setItem("tris_pid", playerId);
+            forceStorageSet("tris_pid", playerId);
           }
         } else if (msg.type === "waiting") {
           setStatus("In attesa di un avversario...");
@@ -678,7 +928,7 @@
                 rankedStep = (rankedStep + 1) % 10;
                 playWinBeep();
               } else {
-                rankedStep = 0; // Sconfitta: percentuale azzerata
+                rankedStep = 0;
                 playLoseBeep();
               }
               updateRankUI();
@@ -703,19 +953,14 @@
           onlineGameOver = true;
           setStatus("L'avversario ha lasciato la partita.", "error");
         } else if (msg.type === "leaderboard") {
-          const rows = (msg.entries || []).slice(0, 5).map((e, i) => `${i + 1}. ${e.player_id} (${e.rating} pt)`);
-          leaderboardEl.textContent = rows.length ? "Classifica: " + rows.join(" • ") : "Classifica: nessun giocatore attivo";
+          const entries = msg.entries || [];
+          saveLeaderboardCache(entries);
+          renderLeaderboardEntries(entries);
         }
       };
-
-      ws.onerror = () => {
-        setStatus("Errore di connessione al server Render (riprova tra poco).", "error");
-      };
-
+      ws.onerror = () => setStatus("Errore di connessione al server Render (riprova tra poco).", "error");
       ws.onclose = () => {
-        if (isOnlineMode() && !onlineGameOver) {
-          setStatus("Connessione chiusa. Premi Nuova partita per riprovare.", "error");
-        }
+        if (isOnlineMode() && !onlineGameOver) setStatus("Connessione chiusa. Premi Nuova partita per riprovare.", "error");
       };
     }
 
@@ -742,10 +987,10 @@
         btn.addEventListener("click", () => {
           if (colorTarget === "X") {
             colorX = item.hex;
-            localStorage.setItem("tris_color_x", colorX);
+            safeStorageSet("tris_color_x", colorX);
           } else {
             colorO = item.hex;
-            localStorage.setItem("tris_color_o", colorO);
+            safeStorageSet("tris_color_o", colorO);
           }
           buildSwatches();
           renderBoard();
@@ -755,6 +1000,7 @@
     }
 
     modeSelect.addEventListener("change", () => {
+      safeStorageSet("tris_mode", modeSelect.value);
       updateRankUI();
       if (isOnlineMode()) {
         connectOnline(modeSelect.value);
@@ -763,6 +1009,10 @@
         playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
         resetOfflineGame();
       }
+    });
+
+    diffSelect.addEventListener("change", () => {
+      safeStorageSet("tris_diff", diffSelect.value);
     });
 
     symbolBtn.addEventListener("click", () => {
@@ -797,7 +1047,7 @@
 
     soundBtn.addEventListener("click", () => {
       soundEnabled = !soundEnabled;
-      localStorage.setItem("tris_sound", soundEnabled ? "1" : "0");
+      safeStorageSet("tris_sound", soundEnabled ? "1" : "0");
       updateSoundBtn();
       if (soundEnabled) playMoveBeep("X");
     });
@@ -808,12 +1058,127 @@
       buildSwatches();
     });
 
+    // --- SNAKE ---
+    const snakeCanvas = document.getElementById("snakeCanvas");
+    const snakeCtx = snakeCanvas.getContext("2d");
+    const snakeScoreText = document.getElementById("snakeScoreText");
+    const snakeStatus = document.getElementById("snakeStatus");
+    const snakeStartBtn = document.getElementById("snakeStartBtn");
+
+    const TILE = 20;
+    const GRID_N = snakeCanvas.width / TILE;
+    let snake = [];
+    let snakeDir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let food = { x: 10, y: 10 };
+    let snakeScore = 0;
+    let snakeBest = Number(localStorage.getItem("tris_snake_best") || 0);
+    let snakeTimer = null;
+
+    function updateSnakeScoreLabel() {
+      snakeScoreText.textContent = `Punti: ${snakeScore} • Record: ${snakeBest}`;
+    }
+
+    function randomFood() {
+      return {
+        x: Math.floor(Math.random() * GRID_N),
+        y: Math.floor(Math.random() * GRID_N)
+      };
+    }
+
+    function stopSnake() {
+      if (snakeTimer) {
+        clearInterval(snakeTimer);
+        snakeTimer = null;
+      }
+    }
+
+    function drawSnake() {
+      snakeCtx.fillStyle = "#0e1326";
+      snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+      snakeCtx.fillStyle = "#ff6b6b";
+      snakeCtx.fillRect(food.x * TILE + 2, food.y * TILE + 2, TILE - 4, TILE - 4);
+      snake.forEach((seg, idx) => {
+        snakeCtx.fillStyle = idx === 0 ? "#39ff88" : "#22b563";
+        snakeCtx.fillRect(seg.x * TILE + 1, seg.y * TILE + 1, TILE - 2, TILE - 2);
+      });
+    }
+
+    function initSnake() {
+      stopSnake();
+      snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }];
+      snakeDir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      food = randomFood();
+      snakeScore = 0;
+      updateSnakeScoreLabel();
+      snakeStatus.textContent = "In gioco!";
+      drawSnake();
+
+      snakeTimer = setInterval(() => {
+        snakeDir = nextDir;
+        const head = { x: snake[0].x + snakeDir.x, y: snake[0].y + snakeDir.y };
+        const hitWall = head.x < 0 || head.y < 0 || head.x >= GRID_N || head.y >= GRID_N;
+        const hitSelf = snake.some(s => s.x === head.x && s.y === head.y);
+        if (hitWall || hitSelf) {
+          stopSnake();
+          playLoseBeep();
+          snakeStatus.textContent = `Game Over! Punti: ${snakeScore}`;
+          return;
+        }
+        snake.unshift(head);
+        if (head.x === food.x && head.y === food.y) {
+          snakeScore++;
+          if (snakeScore > snakeBest) {
+            snakeBest = snakeScore;
+            safeStorageSet("tris_snake_best", String(snakeBest));
+          }
+          updateSnakeScoreLabel();
+          playMoveBeep("X");
+          food = randomFood();
+        } else {
+          snake.pop();
+        }
+        drawSnake();
+      }, 125);
+    }
+
+    function setSnakeDir(dir) {
+      if (dir === "up" && snakeDir.y !== 1) nextDir = { x: 0, y: -1 };
+      if (dir === "down" && snakeDir.y !== -1) nextDir = { x: 0, y: 1 };
+      if (dir === "left" && snakeDir.x !== 1) nextDir = { x: -1, y: 0 };
+      if (dir === "right" && snakeDir.x !== -1) nextDir = { x: 1, y: 0 };
+    }
+
+    snakeStartBtn.addEventListener("click", initSnake);
+    document.querySelectorAll("[data-dir]").forEach(btn => {
+      btn.addEventListener("click", () => setSnakeDir(btn.dataset.dir));
+    });
+    window.addEventListener("keydown", (e) => {
+      if (!snakeScreen.classList.contains("active")) return;
+      if (e.key === "ArrowUp") setSnakeDir("up");
+      if (e.key === "ArrowDown") setSnakeDir("down");
+      if (e.key === "ArrowLeft") setSnakeDir("left");
+      if (e.key === "ArrowRight") setSnakeDir("right");
+    });
+
+    // Init
     playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
+    updateAutosaveUI();
     updateSoundBtn();
+    updateSnakeScoreLabel();
     buildSwatches();
     updateRankUI();
     renderScores();
     resetOfflineGame();
+    (() => {
+      try {
+        const cached = JSON.parse(localStorage.getItem("tris_leaderboard_cache") || "[]");
+        if (Array.isArray(cached) && cached.length) {
+          renderLeaderboardEntries(cached);
+        }
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>
