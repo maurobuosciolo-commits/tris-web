@@ -198,6 +198,12 @@
       flex-wrap: wrap;
     }
 
+    .colors-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
     .swatches {
       display: flex;
       gap: 6px;
@@ -273,7 +279,10 @@
     <section class="colors">
       <div class="colors-row">
         <span style="font-size:13px; color:var(--muted);">Colori (target: <strong id="colorTarget">X</strong>)</span>
-        <button id="toggleColorTargetBtn" style="width:auto; padding:6px 10px; font-size:12px;">Cambia X/O</button>
+        <div class="colors-actions">
+          <button id="soundBtn" style="width:auto; padding:6px 10px; font-size:12px;">Audio: ON</button>
+          <button id="toggleColorTargetBtn" style="width:auto; padding:6px 10px; font-size:12px;">Cambia X/O</button>
+        </div>
       </div>
       <div class="swatches" id="swatches" style="margin-top:8px;"></div>
     </section>
@@ -313,9 +322,59 @@
     const symbolBtn = document.getElementById("symbolBtn");
     const newGameBtn = document.getElementById("newGameBtn");
     const resetScoreBtn = document.getElementById("resetScoreBtn");
+    const soundBtn = document.getElementById("soundBtn");
     const colorTargetEl = document.getElementById("colorTarget");
     const toggleColorTargetBtn = document.getElementById("toggleColorTargetBtn");
     const swatchesEl = document.getElementById("swatches");
+
+    let audioCtx = null;
+    let soundEnabled = localStorage.getItem("tris_sound") !== "0";
+
+    function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.12) {
+      if (!soundEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(gainVal, audioCtx.currentTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration + 0.02);
+      } catch (_) {}
+    }
+
+    function playMoveBeep(symbol) {
+      playTone(symbol === "X" ? 660 : 520, 0.085, "triangle", 0.13);
+    }
+
+    function playWinBeep() {
+      playTone(784, 0.11, "sine", 0.12);
+      setTimeout(() => playTone(1046, 0.18, "sine", 0.12), 110);
+    }
+
+    function playLoseBeep() {
+      playTone(320, 0.14, "sawtooth", 0.08);
+      setTimeout(() => playTone(220, 0.22, "sawtooth", 0.08), 140);
+    }
+
+    function playDrawBeep() {
+      playTone(440, 0.14, "sine", 0.09);
+    }
+
+    function updateSoundBtn() {
+      soundBtn.textContent = soundEnabled ? "Audio: ON" : "Audio: OFF";
+    }
 
     let playerId = localStorage.getItem("tris_pid");
     if (!playerId) {
@@ -327,8 +386,24 @@
     let colorO = localStorage.getItem("tris_color_o") || "#ff6b6b";
     let colorTarget = "X";
     let userSymbol = "X";
-    let scores = { X: 0, D: 0, O: 0 };
+
+    let scores = (() => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem("tris_scores") || "{}");
+        return { X: Number(parsed.X || 0), D: Number(parsed.D || 0), O: Number(parsed.O || 0) };
+      } catch (_) {
+        return { X: 0, D: 0, O: 0 };
+      }
+    })();
+
     let rankedWins = Number(localStorage.getItem("tris_ranked_wins") || 0);
+    let rankedStep = Number(localStorage.getItem("tris_ranked_step") || 0);
+
+    function saveProgress() {
+      localStorage.setItem("tris_scores", JSON.stringify(scores));
+      localStorage.setItem("tris_ranked_wins", String(rankedWins));
+      localStorage.setItem("tris_ranked_step", String(rankedStep));
+    }
 
     let board = Array(9).fill("");
     let turn = "X";
@@ -365,7 +440,7 @@
     function updateRankUI() {
       const isRanked = modeSelect.value === "ranked";
       rankBoxEl.classList.toggle("show", isRanked);
-      const step = rankedWins % 10;
+      const step = Math.max(0, Math.min(9, rankedStep));
       const tier = Math.floor(rankedWins / 10);
       const names = ["Bronzo I", "Argento I", "Oro I", "Platino I", "Diamante I", "Campione"];
       rankLabelEl.textContent = "Grado: " + (names[tier] || "Campione");
@@ -491,7 +566,10 @@
 
     function applyOfflineMove(index) {
       if (gameOver || board[index] !== "") return;
-      board[index] = turn;
+      const movedSymbol = turn;
+      board[index] = movedSymbol;
+      playMoveBeep(movedSymbol);
+
       const res = checkWinner(board);
       if (res) {
         gameOver = true;
@@ -499,11 +577,26 @@
         renderBoard();
         if (res.winner === "draw") {
           scores.D++;
+          playDrawBeep();
           setStatus("Pareggio!", "ok");
         } else {
           scores[res.winner]++;
+          if (modeSelect.value === "ranked") {
+            if (res.winner === userSymbol) {
+              rankedWins++;
+              rankedStep = (rankedStep + 1) % 10;
+              playWinBeep();
+            } else {
+              rankedStep = 0;
+              playLoseBeep();
+            }
+            updateRankUI();
+          } else {
+            playWinBeep();
+          }
           setStatus(`Ha vinto ${res.winner}!`, "ok");
         }
+        saveProgress();
         renderScores();
         return;
       }
@@ -565,6 +658,7 @@
         } else if (msg.type === "move") {
           onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : onlineBoard;
           onlineTurn = msg.turn || (onlineTurn === "X" ? "O" : "X");
+          playMoveBeep(msg.symbol || (onlineTurn === "X" ? "O" : "X"));
           renderBoard();
           setStatus(`Turno: ${onlineTurn}`);
         } else if (msg.type === "game_over") {
@@ -574,16 +668,26 @@
           renderBoard();
           if (msg.winner === "draw") {
             scores.D++;
+            playDrawBeep();
             setStatus("Pareggio!", "ok");
           } else {
             scores[msg.winner] = (scores[msg.winner] || 0) + 1;
-            if (modeSelect.value === "ranked" && msg.winner === onlineSymbol) {
-              rankedWins++;
-              localStorage.setItem("tris_ranked_wins", String(rankedWins));
+            if (modeSelect.value === "ranked" && onlineSymbol) {
+              if (msg.winner === onlineSymbol) {
+                rankedWins++;
+                rankedStep = (rankedStep + 1) % 10;
+                playWinBeep();
+              } else {
+                rankedStep = 0; // Sconfitta: percentuale azzerata
+                playLoseBeep();
+              }
               updateRankUI();
+            } else {
+              playWinBeep();
             }
             setStatus(`Ha vinto ${msg.winner}!`, "ok");
           }
+          saveProgress();
           renderScores();
         } else if (msg.type === "rematch_start") {
           roomId = msg.room_id;
@@ -682,7 +786,20 @@
 
     resetScoreBtn.addEventListener("click", () => {
       scores = { X: 0, D: 0, O: 0 };
+      if (modeSelect.value === "ranked") {
+        rankedWins = 0;
+        rankedStep = 0;
+      }
+      saveProgress();
+      updateRankUI();
       renderScores();
+    });
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem("tris_sound", soundEnabled ? "1" : "0");
+      updateSoundBtn();
+      if (soundEnabled) playMoveBeep("X");
     });
 
     toggleColorTargetBtn.addEventListener("click", () => {
@@ -692,6 +809,7 @@
     });
 
     playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
+    updateSoundBtn();
     buildSwatches();
     updateRankUI();
     renderScores();
