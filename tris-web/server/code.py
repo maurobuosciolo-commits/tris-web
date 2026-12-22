@@ -9,6 +9,8 @@ from typing import Dict, List, Optional, Tuple
 import websockets
 from websockets.exceptions import ConnectionClosed
 
+LEADERBOARD_FILE = os.environ.get("LEADERBOARD_FILE", "leaderboard_data.json")
+
 WIN_LINES: Tuple[Tuple[int, int, int], ...] = (
     (0, 1, 2), (3, 4, 5), (6, 7, 8),
     (0, 3, 6), (1, 4, 7), (2, 5, 8),
@@ -77,7 +79,35 @@ class TrisServer:
         self.by_id: Dict[str, ClientInfo] = {}
         self.queues: Dict[str, List[str]] = {"casual": [], "ranked": []}
         self.rooms: Dict[str, MatchRoom] = {}
+        self.persistent_stats: Dict[str, dict] = self._load_persistent_stats()
         self.lock = asyncio.Lock()
+
+    def _load_persistent_stats(self) -> Dict[str, dict]:
+        try:
+            if os.path.exists(LEADERBOARD_FILE):
+                with open(LEADERBOARD_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, dict):
+                        return data
+        except Exception:
+            pass
+        return {}
+
+    def _save_persistent_stats(self) -> None:
+        try:
+            tmp_path = LEADERBOARD_FILE + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(self.persistent_stats, f, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, LEADERBOARD_FILE)
+        except Exception:
+            pass
+
+    def _touch_persistent_player(self, player_id: str, rating: int = 1000, wins: int = 0) -> dict:
+        row = self.persistent_stats.get(player_id)
+        if not row:
+            row = {"player_id": player_id, "rating": rating, "wins": wins}
+            self.persistent_stats[player_id] = row
+        return row
 
     @staticmethod
     def check_winner(board: List[str]) -> Tuple[Optional[str], Optional[List[int]]]:
@@ -90,9 +120,12 @@ class TrisServer:
 
     def leaderboard(self) -> List[dict]:
         rows = [
-            {"player_id": c.player_id, "wins": c.wins, "rating": c.rating}
-            for c in self.by_id.values()
-            if is_socket_open(c.ws)
+            {
+                "player_id": pid,
+                "wins": int(data.get("wins", 0)),
+                "rating": int(data.get("rating", 1000)),
+            }
+            for pid, data in self.persistent_stats.items()
         ]
         rows.sort(key=lambda x: (-x["rating"], -x["wins"], x["player_id"]))
         return rows[:20]
@@ -127,14 +160,21 @@ class TrisServer:
         pid = str(msg.get("player_id") or "").strip()
         if not pid:
             pid = "USR-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=8))
+        saved = self._touch_persistent_player(pid)
+        rating = int(saved.get("rating", 1000))
+        wins = int(saved.get("wins", 0))
+
         info = self.clients.get(ws)
         if info:
             self.by_id.pop(info.player_id, None)
             info.player_id = pid
+            info.rating = rating
+            info.wins = wins
         else:
-            info = ClientInfo(ws=ws, player_id=pid)
+            info = ClientInfo(ws=ws, player_id=pid, rating=rating, wins=wins)
             self.clients[ws] = info
         self.by_id[pid] = info
+        self._save_persistent_stats()
         await safe_send(ws, {"type": "welcome", "player_id": pid})
         await self.broadcast_leaderboard()
 
@@ -239,8 +279,14 @@ class TrisServer:
                 if win_pid in self.by_id:
                     self.by_id[win_pid].wins += 1
                     self.by_id[win_pid].rating += 25
+                    w_row = self._touch_persistent_player(win_pid)
+                    w_row["wins"] = self.by_id[win_pid].wins
+                    w_row["rating"] = self.by_id[win_pid].rating
                 if lose_pid in self.by_id:
                     self.by_id[lose_pid].rating = max(0, self.by_id[lose_pid].rating - 25)
+                    l_row = self._touch_persistent_player(lose_pid)
+                    l_row["rating"] = self.by_id[lose_pid].rating
+                self._save_persistent_stats()
 
             over = {
                 "type": "game_over",
@@ -287,7 +333,13 @@ class TrisServer:
     async def handler(self, ws) -> None:
         async with self.lock:
             default_id = "USR-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=8))
-            info = ClientInfo(ws=ws, player_id=default_id)
+            saved = self._touch_persistent_player(default_id)
+            info = ClientInfo(
+                ws=ws,
+                player_id=default_id,
+                rating=int(saved.get("rating", 1000)),
+                wins=int(saved.get("wins", 0)),
+            )
             self.clients[ws] = info
             self.by_id[default_id] = info
         try:
