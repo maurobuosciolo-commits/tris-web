@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Arcade Hub — TRIS & Mini-Giochi</title>
+  <title>Arcade Hub — TRIS & Snake Pro</title>
   <style>
     :root {
       --bg: #0b0d17;
@@ -14,8 +14,7 @@
       --accent: #4f7cff;
       --danger: #ff5c77;
       --ok: #39ff88;
-      --x-color: #39ff88;
-      --o-color: #ff6b6b;
+      --gold: #ffd166;
     }
 
     * { box-sizing: border-box; }
@@ -28,12 +27,12 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       display: flex;
       justify-content: center;
-      padding: 20px 14px 40px;
+      padding: 18px 12px 40px;
     }
 
     .app {
       width: 100%;
-      max-width: 560px;
+      max-width: 600px;
       background: linear-gradient(180deg, var(--panel) 0%, #0f1324 100%);
       border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 22px;
@@ -47,6 +46,7 @@
       justify-content: space-between;
       gap: 10px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
 
     .back-btn {
@@ -59,16 +59,13 @@
       gap: 6px;
     }
 
-    .back-arrow {
-      font-size: 17px;
-      line-height: 1;
-    }
+    .back-arrow { font-size: 17px; line-height: 1; }
 
     h1 {
       margin: 0;
       text-align: center;
       letter-spacing: 3px;
-      font-size: 30px;
+      font-size: 28px;
     }
 
     .sub {
@@ -132,23 +129,13 @@
 
     .badge.soon {
       background: rgba(255, 209, 102, 0.16);
-      color: #ffd166;
+      color: var(--gold);
     }
 
-    .game-title {
-      font-size: 19px;
-      font-weight: 800;
-      margin: 0;
-    }
+    .game-title { font-size: 19px; font-weight: 800; margin: 0; }
+    .game-desc { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
 
-    .game-desc {
-      margin: 6px 0 0;
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    /* TRIS */
+    /* COMUNI */
     .status {
       margin-top: 10px;
       text-align: center;
@@ -157,7 +144,6 @@
       min-height: 22px;
       color: #c8d6ff;
     }
-
     .status.error { color: var(--danger); }
     .status.ok { color: var(--ok); }
 
@@ -169,7 +155,6 @@
       padding: 12px 14px;
       display: none;
     }
-
     .rank-box.show { display: block; }
 
     .rank-top {
@@ -177,7 +162,7 @@
       justify-content: space-between;
       font-size: 13px;
       font-weight: 700;
-      color: #ffd166;
+      color: var(--gold);
     }
 
     .bar {
@@ -187,12 +172,11 @@
       border-radius: 999px;
       overflow: hidden;
     }
-
     .bar > div {
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, #ffb703, #39ff88);
-      transition: width 0.25s ease;
+      transition: width 0.2s ease;
     }
 
     .leaderboard {
@@ -218,23 +202,14 @@
       text-align: center;
     }
 
-    .score-label {
-      font-size: 11px;
-      color: var(--muted);
-      letter-spacing: 0.6px;
-    }
-
-    .score-val {
-      margin-top: 4px;
-      font-size: 24px;
-      font-weight: 800;
-    }
+    .score-label { font-size: 11px; color: var(--muted); letter-spacing: 0.6px; }
+    .score-val { margin-top: 4px; font-size: 22px; font-weight: 800; }
 
     .board-wrap {
-      margin-top: 16px;
+      margin-top: 14px;
       background: #1a2142;
       border-radius: 20px;
-      padding: 14px;
+      padding: 12px;
       box-shadow: inset 0 8px 22px rgba(0, 0, 0, 0.55), 0 10px 24px rgba(0, 0, 0, 0.35);
     }
 
@@ -256,7 +231,7 @@
     }
 
     .controls {
-      margin-top: 14px;
+      margin-top: 12px;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
@@ -270,7 +245,7 @@
       color: var(--text);
       font-size: 14px;
       font-weight: 600;
-      padding: 11px 12px;
+      padding: 10px 12px;
       cursor: pointer;
     }
 
@@ -298,18 +273,8 @@
       flex-wrap: wrap;
     }
 
-    .colors-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .swatches {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .colors-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .swatch {
       width: 24px;
@@ -318,30 +283,42 @@
       border-radius: 50%;
       border: 2px solid rgba(255, 255, 255, 0.35);
     }
-
-    .swatch.active {
-      border-color: #ffffff;
-      transform: scale(1.12);
-    }
+    .swatch.active { border-color: #ffffff; transform: scale(1.12); }
 
     /* SNAKE */
     .snake-canvas {
       width: 100%;
       aspect-ratio: 1 / 1;
       display: block;
-      border-radius: 16px;
+      border-radius: 14px;
       background: #0e1326;
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
+
+    .snake-hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .bonus-wrap {
+      margin-top: 8px;
+      display: none;
+    }
+    .bonus-wrap.show { display: block; }
 
     .dpad {
       margin-top: 12px;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      max-width: 240px;
+      max-width: 220px;
       margin-inline: auto;
     }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -363,9 +340,9 @@
 
         <article class="game-card">
           <div>
-            <span class="badge">ARCADE</span>
-            <h2 class="game-title">Snake</h2>
-            <p class="game-desc">Raccogli i punti senza colpire i bordi o la coda. Supporta tastiera e controlli touch.</p>
+            <span class="badge">4 MODALITÀ</span>
+            <h2 class="game-title">Snake Pro</h2>
+            <p class="game-desc">Classica (1–9), Livelli con ostacoli, Cibo bonus a tempo e Arena .io con colori personalizzabili.</p>
           </div>
           <button id="openSnakeBtn">Gioca a Snake</button>
         </article>
@@ -457,7 +434,7 @@
       </section>
     </section>
 
-    <!-- SCHERMATA SNAKE -->
+    <!-- SCHERMATA SNAKE PRO -->
     <section class="screen" id="snakeScreen">
       <div class="topbar">
         <button class="back-btn" id="backFromSnakeBtn" aria-label="Torna al menu">
@@ -466,14 +443,53 @@
         <span class="sub" id="snakeScoreText" style="margin:0; font-weight:700; color:#39ff88;">Punti: 0 • Record: 0</span>
       </div>
 
-      <h1>SNAKE</h1>
-      <div class="status" id="snakeStatus">Premi Avvia o usa le frecce.</div>
+      <h1>SNAKE PRO</h1>
+      <div class="status" id="snakeStatus">Scegli una modalità e premi Avvia.</div>
 
-      <section class="board-wrap">
-        <canvas class="snake-canvas" id="snakeCanvas" width="360" height="360"></canvas>
+      <section class="controls" style="margin-top:10px;">
+        <select id="snakeModeSelect">
+          <option value="classic">1. Classica (velocità 1–9 + moltiplicatore)</option>
+          <option value="levels">2. A schemi / livelli (con ostacoli)</option>
+          <option value="bonus">3. Cibo bonus / a tempo</option>
+          <option value="io">4. Arena condivisa / .io (bordi aperti + bot)</option>
+        </select>
+
+        <select id="snakeSpeedSelect">
+          <option value="1">Velocità 1 (×1)</option>
+          <option value="2">Velocità 2 (×2)</option>
+          <option value="3">Velocità 3 (×3)</option>
+          <option value="4">Velocità 4 (×4)</option>
+          <option value="5" selected>Velocità 5 (×5)</option>
+          <option value="6">Velocità 6 (×6)</option>
+          <option value="7">Velocità 7 (×7)</option>
+          <option value="8">Velocità 8 (×8)</option>
+          <option value="9">Velocità 9 (×9)</option>
+        </select>
+
+        <select id="snakeLevelSelect" class="hidden" style="grid-column: span 2;">
+          <option value="0">Livello 1: Croci</option>
+          <option value="1">Livello 2: Corridoi</option>
+          <option value="2">Livello 3: Bunker</option>
+        </select>
       </section>
 
-      <div class="dpad">
+      <div class="bonus-wrap" id="bonusWrap">
+        <div class="rank-top">
+          <span style="color:#ffd166;">Bonus a tempo</span>
+          <span id="bonusTimerText">0s</span>
+        </div>
+        <div class="bar"><div id="bonusBar" style="background:linear-gradient(90deg,#ff6b6b,#ffd166);"></div></div>
+      </div>
+
+      <section class="board-wrap">
+        <canvas class="snake-canvas" id="snakeCanvas" width="400" height="400"></canvas>
+      </section>
+
+      <div class="snake-hint" id="snakeHint">
+        Controlli: Frecce direzionali
+      </div>
+
+      <div class="dpad" id="snakeDpad">
         <div></div>
         <button data-dir="up">↑</button>
         <div></div>
@@ -485,6 +501,22 @@
       <div class="controls">
         <button class="primary" id="snakeStartBtn" style="grid-column: span 2;">Avvia / Riavvia Snake</button>
       </div>
+
+      <section class="colors">
+        <div class="colors-row">
+          <span style="font-size:13px; color:var(--muted);">Colore serpente</span>
+          <span id="snakeColorName" style="font-size:12px; color:#c8d6ff; font-weight:600;">Verde Fluorescente</span>
+        </div>
+        <div class="swatches" id="snakeSwatches" style="margin-top:8px;"></div>
+      </section>
+
+      <section class="colors" id="botColorSection">
+        <div class="colors-row">
+          <span style="font-size:13px; color:var(--muted);">Colore bot (.io)</span>
+          <span id="botColorName" style="font-size:12px; color:#c8d6ff; font-weight:600;">Ciano Neon</span>
+        </div>
+        <div class="swatches" id="botSwatches" style="margin-top:8px;"></div>
+      </section>
     </section>
   </main>
 
@@ -551,6 +583,8 @@
         saveProgress();
         safeStorageSet("tris_color_x", colorX);
         safeStorageSet("tris_color_o", colorO);
+        safeStorageSet("tris_snake_color", snakeColor);
+        safeStorageSet("tris_bot_color", botColor);
         safeStorageSet("tris_sound", soundEnabled ? "1" : "0");
         safeStorageSet("tris_mode", modeSelect.value);
         safeStorageSet("tris_diff", diffSelect.value);
@@ -571,7 +605,10 @@
     document.getElementById("openTrisBtn").addEventListener("click", () => showScreen("tris"));
     document.getElementById("openSnakeBtn").addEventListener("click", () => {
       showScreen("snake");
-      initSnake();
+      updateSnakeControlsUI();
+      buildSnakeSwatches();
+      buildBotSwatches();
+      drawSnakeIdle();
     });
     document.getElementById("backFromTrisBtn").addEventListener("click", () => showScreen("menu"));
     document.getElementById("backFromSnakeBtn").addEventListener("click", () => showScreen("menu"));
@@ -610,7 +647,6 @@
         const gain = audioCtx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-
         gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(gainVal, audioCtx.currentTime + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
@@ -623,6 +659,10 @@
     }
 
     function playMoveBeep(symbol) { playTone(symbol === "X" ? 660 : 520, 0.085, "triangle", 0.13); }
+    function playBonusBeep() {
+      playTone(880, 0.08, "sine", 0.13);
+      setTimeout(() => playTone(1174, 0.12, "sine", 0.13), 80);
+    }
     function playWinBeep() {
       playTone(784, 0.11, "sine", 0.12);
       setTimeout(() => playTone(1046, 0.18, "sine", 0.12), 110);
@@ -699,10 +739,7 @@
       canvases.push(c);
     }
 
-    function isOnlineMode() {
-      return modeSelect.value === "casual" || modeSelect.value === "ranked";
-    }
-
+    function isOnlineMode() { return modeSelect.value === "casual" || modeSelect.value === "ranked"; }
     function setStatus(msg, kind = "") {
       statusEl.textContent = msg;
       statusEl.className = "status" + (kind ? " " + kind : "");
@@ -742,10 +779,8 @@
       ctx.strokeStyle = color;
       if (val === "X") {
         ctx.beginPath();
-        ctx.moveTo(38, 38);
-        ctx.lineTo(122, 122);
-        ctx.moveTo(122, 38);
-        ctx.lineTo(38, 122);
+        ctx.moveTo(38, 38); ctx.lineTo(122, 122);
+        ctx.moveTo(122, 38); ctx.lineTo(38, 122);
         ctx.stroke();
       } else {
         ctx.beginPath();
@@ -758,8 +793,7 @@
     function renderBoard() {
       const activeBoard = isOnlineMode() ? onlineBoard : board;
       for (let i = 0; i < 9; i++) {
-        const hi = Array.isArray(winLine) && winLine.includes(i);
-        drawCell(i, activeBoard[i], hi);
+        drawCell(i, activeBoard[i], Array.isArray(winLine) && winLine.includes(i));
       }
     }
 
@@ -782,11 +816,7 @@
 
       function minimax(b, isMax) {
         const res = checkWinner(b);
-        if (res) {
-          if (res.winner === cpuSym) return { score: 10 };
-          if (res.winner === userSymbol) return { score: -10 };
-          return { score: 0 };
-        }
+        if (res) return { score: res.winner === cpuSym ? 10 : res.winner === userSymbol ? -10 : 0 };
         let best = isMax ? { score: -Infinity, idx: -1 } : { score: Infinity, idx: -1 };
         for (let i = 0; i < 9; i++) {
           if (b[i] !== "") continue;
@@ -821,9 +851,8 @@
 
     function applyOfflineMove(index) {
       if (gameOver || board[index] !== "") return;
-      const movedSymbol = turn;
-      board[index] = movedSymbol;
-      playMoveBeep(movedSymbol);
+      board[index] = turn;
+      playMoveBeep(turn);
       const res = checkWinner(board);
       if (res) {
         gameOver = true;
@@ -835,19 +864,7 @@
           setStatus("Pareggio!", "ok");
         } else {
           scores[res.winner]++;
-          if (modeSelect.value === "ranked") {
-            if (res.winner === userSymbol) {
-              rankedWins++;
-              rankedStep = (rankedStep + 1) % 10;
-              playWinBeep();
-            } else {
-              rankedStep = 0;
-              playLoseBeep();
-            }
-            updateRankUI();
-          } else {
-            playWinBeep();
-          }
+          playWinBeep();
           setStatus(`Ha vinto ${res.winner}!`, "ok");
         }
         saveProgress();
@@ -866,20 +883,14 @@
     }
 
     function connectOnline(mode) {
-      roomId = null;
-      onlineSymbol = null;
-      onlineBoard = Array(9).fill("");
-      onlineGameOver = false;
-      winLine = null;
+      roomId = null; onlineSymbol = null; onlineBoard = Array(9).fill(""); onlineGameOver = false; winLine = null;
       renderBoard();
       updateRankUI();
       playerMetaEl.textContent = `ID: ${playerId} • ${mode.toUpperCase()}`;
       setStatus("Connessione al server Render...", "");
-
       if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
         try { ws.close(); } catch (_) {}
       }
-
       ws = new WebSocket(WS_URL);
       ws.onopen = () => {
         ws.send(JSON.stringify({ type: "hello", player_id: playerId }));
@@ -890,19 +901,13 @@
         let msg;
         try { msg = JSON.parse(ev.data); } catch (_) { return; }
         if (msg.type === "welcome") {
-          if (msg.player_id) {
-            playerId = msg.player_id;
-            forceStorageSet("tris_pid", playerId);
-          }
+          if (msg.player_id) { playerId = msg.player_id; forceStorageSet("tris_pid", playerId); }
         } else if (msg.type === "waiting") {
           setStatus("In attesa di un avversario...");
         } else if (msg.type === "match_found") {
-          roomId = msg.room_id;
-          onlineSymbol = msg.symbol;
-          onlineTurn = msg.turn || "X";
+          roomId = msg.room_id; onlineSymbol = msg.symbol; onlineTurn = msg.turn || "X";
           onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : Array(9).fill("");
-          onlineGameOver = false;
-          winLine = null;
+          onlineGameOver = false; winLine = null;
           renderBoard();
           setStatus(`Partita trovata! Sei ${onlineSymbol} — Turno: ${onlineTurn}`, "ok");
         } else if (msg.type === "move") {
@@ -913,44 +918,28 @@
           setStatus(`Turno: ${onlineTurn}`);
         } else if (msg.type === "game_over") {
           onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : onlineBoard;
-          winLine = msg.line || null;
-          onlineGameOver = true;
+          winLine = msg.line || null; onlineGameOver = true;
           renderBoard();
           if (msg.winner === "draw") {
-            scores.D++;
-            playDrawBeep();
-            setStatus("Pareggio!", "ok");
+            scores.D++; playDrawBeep(); setStatus("Pareggio!", "ok");
           } else {
             scores[msg.winner] = (scores[msg.winner] || 0) + 1;
             if (modeSelect.value === "ranked" && onlineSymbol) {
-              if (msg.winner === onlineSymbol) {
-                rankedWins++;
-                rankedStep = (rankedStep + 1) % 10;
-                playWinBeep();
-              } else {
-                rankedStep = 0;
-                playLoseBeep();
-              }
+              if (msg.winner === onlineSymbol) { rankedWins++; rankedStep = (rankedStep + 1) % 10; playWinBeep(); }
+              else { rankedStep = 0; playLoseBeep(); }
               updateRankUI();
-            } else {
-              playWinBeep();
-            }
+            } else { playWinBeep(); }
             setStatus(`Ha vinto ${msg.winner}!`, "ok");
           }
-          saveProgress();
-          renderScores();
+          saveProgress(); renderScores();
         } else if (msg.type === "rematch_start") {
-          roomId = msg.room_id;
-          onlineSymbol = msg.symbol;
-          onlineTurn = msg.turn || "X";
+          roomId = msg.room_id; onlineSymbol = msg.symbol; onlineTurn = msg.turn || "X";
           onlineBoard = Array.isArray(msg.board) ? msg.board.slice() : Array(9).fill("");
-          onlineGameOver = false;
-          winLine = null;
+          onlineGameOver = false; winLine = null;
           renderBoard();
           setStatus(`Rivincita! Sei ${onlineSymbol} — Turno: ${onlineTurn}`, "ok");
         } else if (msg.type === "opponent_left") {
-          roomId = null;
-          onlineGameOver = true;
+          roomId = null; onlineGameOver = true;
           setStatus("L'avversario ha lasciato la partita.", "error");
         } else if (msg.type === "leaderboard") {
           const entries = msg.entries || [];
@@ -979,21 +968,13 @@
       swatchesEl.innerHTML = "";
       PALETTE.forEach(item => {
         const btn = document.createElement("button");
-        btn.className = "swatch";
-        btn.title = item.name;
-        btn.style.background = item.hex;
+        btn.className = "swatch"; btn.title = item.name; btn.style.background = item.hex;
         const activeHex = colorTarget === "X" ? colorX : colorO;
         if (activeHex.toLowerCase() === item.hex.toLowerCase()) btn.classList.add("active");
         btn.addEventListener("click", () => {
-          if (colorTarget === "X") {
-            colorX = item.hex;
-            safeStorageSet("tris_color_x", colorX);
-          } else {
-            colorO = item.hex;
-            safeStorageSet("tris_color_o", colorO);
-          }
-          buildSwatches();
-          renderBoard();
+          if (colorTarget === "X") { colorX = item.hex; safeStorageSet("tris_color_x", colorX); }
+          else { colorO = item.hex; safeStorageSet("tris_color_o", colorO); }
+          buildSwatches(); renderBoard();
         });
         swatchesEl.appendChild(btn);
       });
@@ -1002,181 +983,502 @@
     modeSelect.addEventListener("change", () => {
       safeStorageSet("tris_mode", modeSelect.value);
       updateRankUI();
-      if (isOnlineMode()) {
-        connectOnline(modeSelect.value);
-      } else {
+      if (isOnlineMode()) connectOnline(modeSelect.value);
+      else {
         if (ws) { try { ws.close(); } catch (_) {} ws = null; }
         playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
         resetOfflineGame();
       }
     });
-
-    diffSelect.addEventListener("change", () => {
-      safeStorageSet("tris_diff", diffSelect.value);
-    });
-
+    diffSelect.addEventListener("change", () => safeStorageSet("tris_diff", diffSelect.value));
     symbolBtn.addEventListener("click", () => {
       userSymbol = userSymbol === "X" ? "O" : "X";
       symbolBtn.textContent = `Simbolo: ${userSymbol}`;
       if (!isOnlineMode()) resetOfflineGame();
     });
-
     newGameBtn.addEventListener("click", () => {
       if (isOnlineMode()) {
         if (ws && ws.readyState === WebSocket.OPEN && roomId && !onlineGameOver) {
           ws.send(JSON.stringify({ type: "rematch", room_id: roomId }));
           setStatus("Richiesta rivincita inviata...");
-        } else {
-          connectOnline(modeSelect.value);
-        }
-      } else {
-        resetOfflineGame();
-      }
+        } else { connectOnline(modeSelect.value); }
+      } else { resetOfflineGame(); }
     });
-
     resetScoreBtn.addEventListener("click", () => {
       scores = { X: 0, D: 0, O: 0 };
-      if (modeSelect.value === "ranked") {
-        rankedWins = 0;
-        rankedStep = 0;
-      }
-      saveProgress();
-      updateRankUI();
-      renderScores();
+      if (modeSelect.value === "ranked") { rankedWins = 0; rankedStep = 0; }
+      saveProgress(); updateRankUI(); renderScores();
     });
-
     soundBtn.addEventListener("click", () => {
       soundEnabled = !soundEnabled;
       safeStorageSet("tris_sound", soundEnabled ? "1" : "0");
       updateSoundBtn();
       if (soundEnabled) playMoveBeep("X");
     });
-
     toggleColorTargetBtn.addEventListener("click", () => {
       colorTarget = colorTarget === "X" ? "O" : "X";
       colorTargetEl.textContent = colorTarget;
       buildSwatches();
     });
 
-    // --- SNAKE ---
+    // =========================================================================
+    // SNAKE PRO — 4 MODALITÀ + COLORI SERPENTE E BOT
+    // =========================================================================
     const snakeCanvas = document.getElementById("snakeCanvas");
     const snakeCtx = snakeCanvas.getContext("2d");
+    const snakeModeSelect = document.getElementById("snakeModeSelect");
+    const snakeSpeedSelect = document.getElementById("snakeSpeedSelect");
+    const snakeLevelSelect = document.getElementById("snakeLevelSelect");
     const snakeScoreText = document.getElementById("snakeScoreText");
     const snakeStatus = document.getElementById("snakeStatus");
+    const snakeHint = document.getElementById("snakeHint");
     const snakeStartBtn = document.getElementById("snakeStartBtn");
+    const snakeSwatchesEl = document.getElementById("snakeSwatches");
+    const snakeColorNameEl = document.getElementById("snakeColorName");
+    const botColorSectionEl = document.getElementById("botColorSection");
+    const botSwatchesEl = document.getElementById("botSwatches");
+    const botColorNameEl = document.getElementById("botColorName");
+    const bonusWrap = document.getElementById("bonusWrap");
+    const bonusBar = document.getElementById("bonusBar");
+    const bonusTimerText = document.getElementById("bonusTimerText");
 
-    const TILE = 20;
-    const GRID_N = snakeCanvas.width / TILE;
-    let snake = [];
-    let snakeDir = { x: 1, y: 0 };
-    let nextDir = { x: 1, y: 0 };
-    let food = { x: 10, y: 10 };
-    let snakeScore = 0;
+    let snakeColor = localStorage.getItem("tris_snake_color") || "#39ff88";
+    let botColor = localStorage.getItem("tris_bot_color") || "#00e5ff";
     let snakeBest = Number(localStorage.getItem("tris_snake_best") || 0);
     let snakeTimer = null;
+    let snakeGridN = 20;
+    let snakes = [];
+    let obstacles = [];
+    let foods = [];
+    let bonusFood = null;
+    let bonusMaxTicks = 40;
+    let bonusTickCount = 0;
 
-    function updateSnakeScoreLabel() {
-      snakeScoreText.textContent = `Punti: ${snakeScore} • Record: ${snakeBest}`;
+    function getSnakeHeadColor(hex) {
+      const clean = (hex || "#39ff88").replace("#", "");
+      const num = parseInt(clean, 16);
+      if (Number.isNaN(num)) return "#ffffff";
+      const r = Math.min(255, ((num >> 16) & 255) + 55);
+      const g = Math.min(255, ((num >> 8) & 255) + 55);
+      const b = Math.min(255, (num & 255) + 55);
+      return `rgb(${r}, ${g}, ${b})`;
     }
 
-    function randomFood() {
-      return {
-        x: Math.floor(Math.random() * GRID_N),
-        y: Math.floor(Math.random() * GRID_N)
-      };
+    function updateSnakeColorLabel() {
+      const found = PALETTE.find(p => p.hex.toLowerCase() === snakeColor.toLowerCase());
+      snakeColorNameEl.textContent = found ? found.name : snakeColor;
     }
 
-    function stopSnake() {
-      if (snakeTimer) {
-        clearInterval(snakeTimer);
-        snakeTimer = null;
+    function updateBotColorLabel() {
+      const found = PALETTE.find(p => p.hex.toLowerCase() === botColor.toLowerCase());
+      botColorNameEl.textContent = found ? found.name : botColor;
+    }
+
+    function buildSnakeSwatches() {
+      snakeSwatchesEl.innerHTML = "";
+      PALETTE.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "swatch";
+        btn.title = item.name;
+        btn.style.background = item.hex;
+        if (snakeColor.toLowerCase() === item.hex.toLowerCase()) btn.classList.add("active");
+        btn.addEventListener("click", () => {
+          snakeColor = item.hex;
+          safeStorageSet("tris_snake_color", snakeColor);
+          if (snakes[0]) {
+            snakes[0].color = snakeColor;
+            snakes[0].headColor = getSnakeHeadColor(snakeColor);
+          }
+          updateSnakeColorLabel();
+          buildSnakeSwatches();
+          if (snakeTimer) drawSnakeGame();
+          else drawSnakeIdle();
+        });
+        snakeSwatchesEl.appendChild(btn);
+      });
+      updateSnakeColorLabel();
+    }
+
+    function buildBotSwatches() {
+      botSwatchesEl.innerHTML = "";
+      PALETTE.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "swatch";
+        btn.title = item.name;
+        btn.style.background = item.hex;
+        if (botColor.toLowerCase() === item.hex.toLowerCase()) btn.classList.add("active");
+        btn.addEventListener("click", () => {
+          botColor = item.hex;
+          safeStorageSet("tris_bot_color", botColor);
+          snakes.forEach(s => {
+            if (s.isBot) {
+              s.color = botColor;
+              s.headColor = getSnakeHeadColor(botColor);
+            }
+          });
+          updateBotColorLabel();
+          buildBotSwatches();
+          if (snakeTimer) drawSnakeGame();
+        });
+        botSwatchesEl.appendChild(btn);
+      });
+      updateBotColorLabel();
+    }
+
+    function buildObstacles(levelIdx) {
+      const list = [];
+      if (levelIdx === 0) {
+        for (let i = 4; i <= 7; i++) { list.push({x:i,y:5}, {x:19-i,y:5}, {x:i,y:14}, {x:19-i,y:14}); }
+      } else if (levelIdx === 1) {
+        for (let i = 3; i <= 16; i++) {
+          if (i !== 9 && i !== 10) { list.push({x:i,y:6}, {x:i,y:13}); }
+        }
+      } else if (levelIdx === 2) {
+        for (let i = 6; i <= 13; i++) { list.push({x:i,y:6}, {x:i,y:13}); }
+        for (let y = 7; y <= 12; y++) {
+          if (y !== 9 && y !== 10) list.push({x:6,y}, {x:13,y});
+        }
+      }
+      return list;
+    }
+
+    function updateSnakeControlsUI() {
+      const m = snakeModeSelect.value;
+      snakeLevelSelect.classList.toggle("hidden", m !== "levels");
+      botColorSectionEl.classList.toggle("hidden", m !== "io");
+      bonusWrap.classList.toggle("show", m === "bonus" && bonusFood !== null);
+
+      if (m === "io") {
+        snakeHint.textContent = "Arena aperta (.io): esci da un lato e rientri dall'altro. Taglia la strada ai bot!";
+      } else if (m === "bonus") {
+        snakeHint.textContent = "Raccogli il cibo dorato prima che scada il tempo per punti bonus!";
+      } else if (m === "levels") {
+        snakeHint.textContent = "Evita i muri e gli ostacoli gialli nello schema.";
+      } else {
+        snakeHint.textContent = "Classica Nokia: velocità 1–9 con moltiplicatore di punteggio.";
       }
     }
 
-    function drawSnake() {
+    snakeModeSelect.addEventListener("change", () => {
+      stopSnake();
+      bonusFood = null;
+      updateSnakeControlsUI();
+      drawSnakeIdle();
+    });
+
+    function stopSnake() {
+      if (snakeTimer) { clearInterval(snakeTimer); snakeTimer = null; }
+    }
+
+    function isCellOccupied(x, y) {
+      if (obstacles.some(o => o.x === x && o.y === y)) return true;
+      if (snakes.some(s => s.alive && s.body.some(b => b.x === x && b.y === y))) return true;
+      if (foods.some(f => f.x === x && f.y === y)) return true;
+      if (bonusFood && bonusFood.x === x && bonusFood.y === y) return true;
+      return false;
+    }
+
+    function spawnFreeCell() {
+      for (let t = 0; t < 200; t++) {
+        const x = Math.floor(Math.random() * snakeGridN);
+        const y = Math.floor(Math.random() * snakeGridN);
+        if (!isCellOccupied(x, y)) return { x, y };
+      }
+      return { x: Math.floor(snakeGridN / 2), y: Math.floor(snakeGridN / 2) };
+    }
+
+    function updateBonusUI() {
+      if (snakeModeSelect.value !== "bonus" || !bonusFood) {
+        bonusWrap.classList.remove("show");
+        return;
+      }
+      bonusWrap.classList.add("show");
+      const rem = Math.max(0, bonusMaxTicks - bonusTickCount);
+      const pct = Math.round((rem / bonusMaxTicks) * 100);
+      bonusBar.style.width = `${pct}%`;
+      bonusTimerText.textContent = `${Math.ceil((rem * getTickMs()) / 1000)}s`;
+    }
+
+    function getTickMs() {
+      const spd = Number(snakeSpeedSelect.value || 5);
+      return Math.round(235 - spd * 19);
+    }
+
+    function drawSnakeIdle() {
       snakeCtx.fillStyle = "#0e1326";
       snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
-      snakeCtx.fillStyle = "#ff6b6b";
-      snakeCtx.fillRect(food.x * TILE + 2, food.y * TILE + 2, TILE - 4, TILE - 4);
-      snake.forEach((seg, idx) => {
-        snakeCtx.fillStyle = idx === 0 ? "#39ff88" : "#22b563";
-        snakeCtx.fillRect(seg.x * TILE + 1, seg.y * TILE + 1, TILE - 2, TILE - 2);
+      snakeCtx.fillStyle = snakeColor;
+      snakeCtx.fillRect(snakeCanvas.width / 2 - 30, snakeCanvas.height / 2 + 26, 60, 12);
+      snakeCtx.fillStyle = "#9aa6c8";
+      snakeCtx.font = "bold 18px sans-serif";
+      snakeCtx.textAlign = "center";
+      snakeCtx.fillText("Premi Avvia Snake", snakeCanvas.width / 2, snakeCanvas.height / 2);
+    }
+
+    function drawSnakeGame() {
+      const tile = snakeCanvas.width / snakeGridN;
+      snakeCtx.fillStyle = "#0e1326";
+      snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+
+      if (snakeModeSelect.value === "io") {
+        snakeCtx.strokeStyle = "rgba(255,255,255,0.04)";
+        snakeCtx.lineWidth = 1;
+        for (let i = 0; i <= snakeGridN; i++) {
+          snakeCtx.beginPath();
+          snakeCtx.moveTo(i * tile, 0); snakeCtx.lineTo(i * tile, snakeCanvas.height);
+          snakeCtx.moveTo(0, i * tile); snakeCtx.lineTo(snakeCanvas.width, i * tile);
+          snakeCtx.stroke();
+        }
+      }
+
+      snakeCtx.fillStyle = "#f4a261";
+      obstacles.forEach(o => {
+        snakeCtx.fillRect(o.x * tile + 1, o.y * tile + 1, tile - 2, tile - 2);
       });
+
+      foods.forEach(f => {
+        snakeCtx.fillStyle = f.color || "#ff6b6b";
+        snakeCtx.beginPath();
+        snakeCtx.arc(f.x * tile + tile / 2, f.y * tile + tile / 2, tile * 0.38, 0, Math.PI * 2);
+        snakeCtx.fill();
+      });
+
+      if (bonusFood) {
+        snakeCtx.fillStyle = (bonusTickCount % 2 === 0) ? "#ffd166" : "#fff3b0";
+        snakeCtx.fillRect(bonusFood.x * tile + 1, bonusFood.y * tile + 1, tile - 2, tile - 2);
+      }
+
+      snakes.forEach(s => {
+        if (!s.alive) return;
+        s.body.forEach((seg, idx) => {
+          snakeCtx.fillStyle = idx === 0 ? s.headColor : s.color;
+          snakeCtx.fillRect(seg.x * tile + 1, seg.y * tile + 1, tile - 2, tile - 2);
+        });
+      });
+    }
+
+    function updateSnakeHeaderScore() {
+      const p1 = snakes[0];
+      const mult = Number(snakeSpeedSelect.value || 1);
+      const sc = p1 ? p1.score : 0;
+      snakeScoreText.textContent = `Punti: ${sc} (×${mult}) • Record: ${snakeBest}`;
     }
 
     function initSnake() {
       stopSnake();
-      snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }];
-      snakeDir = { x: 1, y: 0 };
-      nextDir = { x: 1, y: 0 };
-      food = randomFood();
-      snakeScore = 0;
-      updateSnakeScoreLabel();
-      snakeStatus.textContent = "In gioco!";
-      drawSnake();
+      const mode = snakeModeSelect.value;
+      const mult = Number(snakeSpeedSelect.value || 5);
+      snakeGridN = mode === "io" ? 28 : 20;
+      obstacles = mode === "levels" ? buildObstacles(Number(snakeLevelSelect.value || 0)) : [];
+      foods = [];
+      bonusFood = null;
+      bonusTickCount = 0;
+      snakes = [];
 
-      snakeTimer = setInterval(() => {
-        snakeDir = nextDir;
-        const head = { x: snake[0].x + snakeDir.x, y: snake[0].y + snakeDir.y };
-        const hitWall = head.x < 0 || head.y < 0 || head.x >= GRID_N || head.y >= GRID_N;
-        const hitSelf = snake.some(s => s.x === head.x && s.y === head.y);
-        if (hitWall || hitSelf) {
-          stopSnake();
-          playLoseBeep();
-          snakeStatus.textContent = `Game Over! Punti: ${snakeScore}`;
-          return;
+      if (mode === "io") {
+        snakes.push({
+          id: "P1", isBot: false, alive: true, score: 0,
+          color: snakeColor, headColor: getSnakeHeadColor(snakeColor),
+          body: [{x:14,y:14},{x:13,y:14},{x:12,y:14}],
+          dir: {x:1,y:0}, nextDir: {x:1,y:0}
+        });
+        const botSpawns = [{x:5,y:5}, {x:22,y:5}, {x:5,y:22}, {x:22,y:22}];
+        botSpawns.forEach((sp, i) => {
+          snakes.push({
+            id: `BOT${i+1}`, isBot: true, alive: true, score: 0,
+            color: botColor, headColor: getSnakeHeadColor(botColor),
+            body: [{x:sp.x,y:sp.y}, {x:(sp.x-1+snakeGridN)%snakeGridN,y:sp.y}],
+            dir: {x:1,y:0}, nextDir: {x:1,y:0}
+          });
+        });
+        for (let i = 0; i < 12; i++) foods.push({ ...spawnFreeCell(), color: "#ff6b6b" });
+      } else {
+        snakes.push({
+          id: "P1", isBot: false, alive: true, score: 0,
+          color: snakeColor, headColor: getSnakeHeadColor(snakeColor),
+          body: [{x:3,y:10},{x:2,y:10},{x:1,y:10}],
+          dir: {x:1,y:0}, nextDir: {x:1,y:0}
+        });
+        foods.push({ ...spawnFreeCell(), color: "#ff6b6b" });
+        if (mode === "bonus") {
+          bonusFood = spawnFreeCell();
+          bonusTickCount = 0;
         }
-        snake.unshift(head);
-        if (head.x === food.x && head.y === food.y) {
-          snakeScore++;
-          if (snakeScore > snakeBest) {
-            snakeBest = snakeScore;
-            safeStorageSet("tris_snake_best", String(snakeBest));
-          }
-          updateSnakeScoreLabel();
-          playMoveBeep("X");
-          food = randomFood();
-        } else {
-          snake.pop();
-        }
-        drawSnake();
-      }, 125);
+      }
+
+      updateSnakeControlsUI();
+      updateSnakeHeaderScore();
+      updateBonusUI();
+      snakeStatus.textContent = `In gioco! Moltiplicatore ×${mult}`;
+      drawSnakeGame();
+
+      const tickMs = getTickMs();
+      snakeTimer = setInterval(stepSnake, tickMs);
     }
 
-    function setSnakeDir(dir) {
-      if (dir === "up" && snakeDir.y !== 1) nextDir = { x: 0, y: -1 };
-      if (dir === "down" && snakeDir.y !== -1) nextDir = { x: 0, y: 1 };
-      if (dir === "left" && snakeDir.x !== 1) nextDir = { x: -1, y: 0 };
-      if (dir === "right" && snakeDir.x !== -1) nextDir = { x: 1, y: 0 };
+    function chooseBotDir(bot) {
+      const head = bot.body[0];
+      const dirs = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]
+        .filter(d => !(d.x === -bot.dir.x && d.y === -bot.dir.y));
+
+      const safeDirs = dirs.filter(d => {
+        const nx = (head.x + d.x + snakeGridN) % snakeGridN;
+        const ny = (head.y + d.y + snakeGridN) % snakeGridN;
+        return !snakes.some(other => other.alive && other.body.some(seg => seg.x === nx && seg.y === ny));
+      });
+      const pool = safeDirs.length ? safeDirs : dirs;
+      if (!foods.length) return pool[Math.floor(Math.random() * pool.length)];
+
+      const target = foods[0];
+      pool.sort((a, b) => {
+        const ax = (head.x + a.x + snakeGridN) % snakeGridN;
+        const ay = (head.y + a.y + snakeGridN) % snakeGridN;
+        const bx = (head.x + b.x + snakeGridN) % snakeGridN;
+        const by = (head.y + b.y + snakeGridN) % snakeGridN;
+        return (Math.abs(target.x - ax) + Math.abs(target.y - ay)) - (Math.abs(target.x - bx) + Math.abs(target.y - by));
+      });
+      return Math.random() < 0.78 ? pool[0] : pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function stepSnake() {
+      const mode = snakeModeSelect.value;
+      const mult = Number(snakeSpeedSelect.value || 1);
+
+      if (mode === "bonus") {
+        if (bonusFood) {
+          bonusTickCount++;
+          if (bonusTickCount >= bonusMaxTicks) bonusFood = null;
+        } else if (Math.random() < 0.08) {
+          bonusFood = spawnFreeCell();
+          bonusTickCount = 0;
+        }
+        updateBonusUI();
+      }
+
+      const nextHeads = snakes.map(s => {
+        if (!s.alive) return null;
+        if (s.isBot) s.nextDir = chooseBotDir(s);
+        s.dir = s.nextDir;
+        let hx = s.body[0].x + s.dir.x;
+        let hy = s.body[0].y + s.dir.y;
+        if (mode === "io") {
+          hx = (hx + snakeGridN) % snakeGridN;
+          hy = (hy + snakeGridN) % snakeGridN;
+        }
+        return { x: hx, y: hy };
+      });
+
+      snakes.forEach((s, idx) => {
+        if (!s.alive) return;
+        const h = nextHeads[idx];
+        const hitWall = mode !== "io" && (h.x < 0 || h.y < 0 || h.x >= snakeGridN || h.y >= snakeGridN);
+        const hitObs = obstacles.some(o => o.x === h.x && o.y === h.y);
+        const hitAnySnake = snakes.some(other => other.alive && other.body.some(seg => seg.x === h.x && seg.y === h.y));
+
+        if (hitWall || hitObs || hitAnySnake) {
+          s.alive = false;
+          if (mode === "io") {
+            s.body.forEach((seg, i) => {
+              if (i % 2 === 0 && foods.length < 30) foods.push({ x: seg.x, y: seg.y, color: "#ffd166" });
+            });
+          }
+          if (!s.isBot) playLoseBeep();
+        }
+      });
+
+      snakes.forEach((s, idx) => {
+        if (!s.alive) return;
+        const h = nextHeads[idx];
+        s.body.unshift(h);
+
+        let grew = false;
+        const fIdx = foods.findIndex(f => f.x === h.x && f.y === h.y);
+        if (fIdx !== -1) {
+          grew = true;
+          foods.splice(fIdx, 1);
+          s.score += 1 * mult;
+          if (!s.isBot) playMoveBeep("X");
+          foods.push({ ...spawnFreeCell(), color: "#ff6b6b" });
+        } else if (bonusFood && bonusFood.x === h.x && bonusFood.y === h.y) {
+          grew = true;
+          s.score += 5 * mult;
+          bonusFood = null;
+          bonusTickCount = 0;
+          updateBonusUI();
+          if (!s.isBot) playBonusBeep();
+        }
+
+        if (!grew) s.body.pop();
+
+        if (idx === 0 && s.score > snakeBest) {
+          snakeBest = s.score;
+          safeStorageSet("tris_snake_best", String(snakeBest));
+        }
+      });
+
+      if (mode === "io") {
+        snakes.forEach(s => {
+          if (s.isBot && !s.alive && Math.random() < 0.08) {
+            const sp = spawnFreeCell();
+            s.alive = true;
+            s.body = [sp, { x: (sp.x - 1 + snakeGridN) % snakeGridN, y: sp.y }];
+            s.dir = { x: 1, y: 0 }; s.nextDir = { x: 1, y: 0 };
+            s.color = botColor;
+            s.headColor = getSnakeHeadColor(botColor);
+          }
+        });
+      }
+
+      updateSnakeHeaderScore();
+      drawSnakeGame();
+
+      if (!snakes[0].alive) {
+        stopSnake();
+        snakeStatus.textContent = `Game Over! Punti: ${snakes[0].score}`;
+      }
+    }
+
+    function setP1Dir(dx, dy) {
+      const p1 = snakes[0];
+      if (!p1 || !p1.alive) return;
+      if (dx !== -p1.dir.x || dy !== -p1.dir.y) p1.nextDir = { x: dx, y: dy };
     }
 
     snakeStartBtn.addEventListener("click", initSnake);
-    document.querySelectorAll("[data-dir]").forEach(btn => {
-      btn.addEventListener("click", () => setSnakeDir(btn.dataset.dir));
+    document.querySelectorAll("#snakeDpad [data-dir]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const d = btn.dataset.dir;
+        if (d === "up") setP1Dir(0, -1);
+        if (d === "down") setP1Dir(0, 1);
+        if (d === "left") setP1Dir(-1, 0);
+        if (d === "right") setP1Dir(1, 0);
+      });
     });
+
     window.addEventListener("keydown", (e) => {
       if (!snakeScreen.classList.contains("active")) return;
-      if (e.key === "ArrowUp") setSnakeDir("up");
-      if (e.key === "ArrowDown") setSnakeDir("down");
-      if (e.key === "ArrowLeft") setSnakeDir("left");
-      if (e.key === "ArrowRight") setSnakeDir("right");
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
+      if (e.code === "ArrowUp") setP1Dir(0, -1);
+      if (e.code === "ArrowDown") setP1Dir(0, 1);
+      if (e.code === "ArrowLeft") setP1Dir(-1, 0);
+      if (e.code === "ArrowRight") setP1Dir(1, 0);
     });
 
     // Init
     playerMetaEl.textContent = `ID: ${playerId} • OFFLINE`;
     updateAutosaveUI();
     updateSoundBtn();
-    updateSnakeScoreLabel();
     buildSwatches();
+    buildSnakeSwatches();
+    buildBotSwatches();
+    updateSnakeControlsUI();
     updateRankUI();
     renderScores();
     resetOfflineGame();
     (() => {
       try {
         const cached = JSON.parse(localStorage.getItem("tris_leaderboard_cache") || "[]");
-        if (Array.isArray(cached) && cached.length) {
-          renderLeaderboardEntries(cached);
-        }
+        if (Array.isArray(cached) && cached.length) renderLeaderboardEntries(cached);
       } catch (_) {}
     })();
   </script>
